@@ -194,24 +194,59 @@ fn question(words: &[String]) -> bool {
     ))
 }
 
-fn place(words: &[String]) -> Option<(&'static str, &'static str)> {
+// Indices correspond to the seven fixed camera presets in map.m.
+const PLACES: [(&str, &str); 7] = [
+    ("Marina Bay, Singapore", "building.2.fill"),
+    ("Waikiki Beach, Honolulu", "beach.umbrella.fill"),
+    ("San Francisco, CA", "house.fill"),
+    ("Golden Gate Bridge", "car.fill"),
+    ("San Francisco International", "airplane"),
+    ("Yosemite Valley", "mountain.2.fill"),
+    ("Times Square, New York", "mappin"),
+];
+
+fn place(words: &[String]) -> Option<usize> {
     words.iter().find_map(|w| {
         Some(match token(w).as_str() {
-            "city" | "sky" | "lights" | "town" | "street" => {
-                ("Marina Bay, Singapore", "building.2.fill")
-            }
-            "beach" | "sea" | "coast" | "ocean" | "island" | "sand" => {
-                ("Waikiki Beach, Honolulu", "beach.umbrella.fill")
-            }
-            "home" | "house" | "door" => ("San Francisco, CA", "house.fill"),
-            "road" | "car" | "drive" | "driving" | "highway" => ("Golden Gate Bridge", "car.fill"),
-            "flight" | "airport" | "plane" | "flying" => {
-                ("San Francisco International", "airplane")
-            }
-            "mountain" | "mountains" | "hill" | "hills" => ("Yosemite Valley", "mountain.2.fill"),
+            "city" | "sky" | "lights" | "town" | "street" => 0,
+            "beach" | "sea" | "coast" | "ocean" | "island" | "sand" => 1,
+            "home" | "house" | "door" => 2,
+            "road" | "car" | "drive" | "driving" | "highway" => 3,
+            "flight" | "airport" | "plane" | "flying" => 4,
+            "mountain" | "mountains" | "hill" | "hills" => 5,
             _ => return None,
         })
     })
+}
+
+fn place_image(p: &Painter, i: usize) -> Option<TextureHandle> {
+    #[cfg(all(target_os = "macos", not(test)))]
+    {
+        unsafe extern "C" {
+            fn verse_place(i: u32) -> *const u8;
+        }
+        let key = Id::new(("place", i));
+        if let Some(image) = p.ctx().data(|data| data.get_temp::<TextureHandle>(key)) {
+            return Some(image);
+        }
+        let ptr = unsafe { verse_place(i as u32) };
+        if ptr.is_null() {
+            return None;
+        }
+        let data = unsafe { std::slice::from_raw_parts(ptr, 800 * 320 * 4) };
+        let image = ColorImage::from_rgba_premultiplied([800, 320], data);
+        let handle = p
+            .ctx()
+            .load_texture(PLACES[i].0, image, TextureOptions::LINEAR);
+        p.ctx()
+            .data_mut(|data| data.insert_temp(key, handle.clone()));
+        Some(handle)
+    }
+    #[cfg(any(not(target_os = "macos"), test))]
+    {
+        let _ = (p, i);
+        None
+    }
 }
 
 // Plan from source timestamps, independent of paint rate, seek order and viewport.
@@ -361,6 +396,47 @@ fn glass(p: &Painter, r: Rect, radius: f32, tint: Color32) {
     );
 }
 
+fn luminous_edge(p: &Painter, r: Rect, u: f32, time: f32, strength: f32) {
+    let mut mesh = Mesh::default();
+    let radius = r.height() / 2.;
+    let w = r.width() / 2. - radius;
+    let colors = [0x7eedff, 0xc093ff, 0xf075a0, 0xffcd7a, 0xffb7ec, 0x7eedff].map(unpack);
+    let mut edge = |x: f32, normal: Vec2| {
+        let pos = r.center() + vec2(x, 0.) + normal * radius;
+        let phase =
+            ((pos.x - r.left()) / r.width() * 2.9 + normal.y * 0.36 + time * 0.76).rem_euclid(5.);
+        let i = phase as usize;
+        let tint = colors[i].lerp_to_gamma(colors[i + 1], phase.fract());
+        let start = mesh.vertices.len() as u32;
+        for (dist, alpha_) in [
+            (-17., 0.),
+            (-1.3, 0.2),
+            (-0.55, 0.94),
+            (0.55, 0.94),
+            (1.3, 0.22),
+            (16., 0.),
+        ] {
+            mesh.colored_vertex(pos + normal * dist * u, alpha(tint, alpha_ * strength));
+        }
+        if start > 0 {
+            for j in start..start + 5 {
+                mesh.add_triangle(j - 6, j - 5, j);
+                mesh.add_triangle(j, j - 5, j + 1);
+            }
+        }
+    };
+    for side in [1., -1.] {
+        for i in 0..=24 {
+            let f = i as f32 / 24.;
+            edge(side * lerp(-w..=w, f), vec2(0., -side));
+        }
+        for i in 1..=24 {
+            edge(side * w, Vec2::angled(PI * (i as f32 / 24. - 0.5)) * side);
+        }
+    }
+    p.add(mesh);
+}
+
 fn caption(p: &Painter, c: Pos2, s: &str, em: f32, bold: bool, col: Color32, max: f32) {
     let ink = ink::word(p, s, if bold { 0 } else { 8 });
     ink.draw(p, c, ink.em.y * em.min(max / ink.em.x.max(0.01)), col, 0.);
@@ -458,7 +534,7 @@ impl Panel {
         let words = it.words.clone();
         let lyric = match it.kind {
             Message => make(words, 8, 17., 272., 172.),
-            Place => make(words, 0, 16., 256., 57.),
+            Place => make(words, 0, 16., 239., 57.),
             Map => make(words, 0, 16., 260., 44.),
             Cash => {
                 let mut cash = make(words.clone(), 1, 44., 218., 50.);
@@ -479,7 +555,7 @@ impl Panel {
                 }
                 cash
             }
-            Island => make(words, 0, 18., 266., 76.),
+            Island => make(words, 0, 19., 266., 76.),
             Card => {
                 let mut body = make(words, 8, 18., 274., 48.);
                 body.color = unpack(0x323338);
@@ -498,21 +574,21 @@ impl Panel {
                 header = Some(make(0..split, 0, 15., 227.67, 18.));
                 make(split..words.end, 8, 15., 293.67, 117.)
             }
-            Siri => make(words, 8, 24., 338., 126.),
+            Siri => make(words, 8, 20., 338., 126.),
             Widget => make(words, 8, 30., 313.67, 86.),
             Glance => make(0..0, 8, 14., 100., 32.),
         };
         let h = lyric.size.y;
         let size = match it.kind {
             Message => vec2((lyric.size.x + 28.).max(40.), h + 20.),
-            Place => vec2(280., 84. + h + 42.),
-            Map => vec2(374., 150. + h + 40.),
+            Place => vec2(270., 111. + h + 36.),
+            Map => vec2(342., 150. + h + 40.),
             Cash => vec2(250., h + 66.),
             Island => vec2(374., h.max(44.) + 88.),
             Card => vec2(370., 223.),
             Pay => vec2(374., h + 58.),
             Banner => vec2(370., (h + 43.).max(62.33)),
-            Siri => vec2(386., h + 48.),
+            Siri => vec2(386., h + 44.),
             Widget => vec2(349.67, 164.33),
             Glance => vec2(342., 72.),
         };
@@ -643,9 +719,9 @@ impl Scene<'_> {
         let lines = &player.lines;
         let notices = id == 12;
         let height = match id {
-            9 => 298.,
-            12 => 283.,
-            _ => 320.,
+            9 => 305.,
+            12 => 280.,
+            _ => 314.,
         };
         let u = (r.width() * 0.94 / 402.).min(r.height() / height);
         // Reopening an edited LRC can reuse the same title, timing and heap
@@ -680,9 +756,16 @@ impl Scene<'_> {
             _ => 52.,
         };
         let mut bottom = r.top()
-            + (r.height() * 0.78)
-                .min(r.height() - padding * u)
-                .max(r.height() * 0.55);
+            + (r.height()
+                * if id == 9 {
+                    0.75
+                } else if id == 10 {
+                    0.74
+                } else {
+                    0.775
+                })
+            .min(r.height() - padding * u)
+            .max(r.height() * 0.55);
         let drift = if id == 9 && !self.sample {
             (self.clock() * 0.33).sin() as f32 * u * 6.
         } else {
@@ -750,6 +833,8 @@ impl Scene<'_> {
                 && items[k - 2].right == it.right
             {
                 2.
+            } else if it.kind == Siri {
+                23.
             } else {
                 10.
             };
@@ -842,7 +927,7 @@ impl Scene<'_> {
             // Fade the top of outgoing cards without painting a backdrop over the wallpaper.
             if frame.top() < r.top() + 42. * u && !self.sample {
                 for strip in 0..=8 {
-                    let top = r.top() + (16. + 3.25 * strip as f32) * u;
+                    let top = r.top() + (if id == 9 { 1. } else { 11. } + 3.25 * strip as f32) * u;
                     let bottom = if strip == 8 {
                         r.bottom()
                     } else {
@@ -878,7 +963,7 @@ impl Scene<'_> {
         let h = panel.size.y;
         let done = time >= line.word_start(it.words.end - 1) + 0.10;
         let green = unpack(0x30d158);
-        let progress = (time / self.player.duration.max(0.1)).clamp(0., 1.);
+        let progress = ((time - line.start) / (line.end - line.start).max(0.1)).clamp(0., 1.);
         let age = time - it.start;
         let mark = line.words[it.words.clone()]
             .iter()
@@ -886,20 +971,27 @@ impl Scene<'_> {
             .map(|word| super::icon(word))
             .find(|s| !s.is_empty())
             .unwrap_or("bolt.fill");
-        if matches!(it.kind, Message | Place) && age < 0.46 {
-            let phase = ease(age / 0.46);
+        if matches!(it.kind, Message | Place) && time < line.end {
+            let phase = ease((time - line.word_start(it.words.end - 1)) / 0.3);
             let glow = if it.right { BLUE } else { W };
-            let distance = 12. * u * phase;
+            let distance = (2. + 9. * phase) * u;
             p.rect_stroke(
                 r.expand(distance),
                 (20. * u + distance).round() as u8,
-                Stroke::new((0.8 * u).max(0.5), alpha(glow, 0.28 * (1. - phase))),
+                Stroke::new(
+                    (1.5 * u).max(0.5),
+                    alpha(glow.lerp_to_gamma(W, 0.42), 0.76 * (1. - phase)),
+                ),
                 StrokeKind::Outside,
             );
         }
         match it.kind {
             Message => {
-                let color = if it.right { BLUE } else { unpack(0x252529) };
+                let color = if it.right {
+                    unpack(0x3686f7)
+                } else {
+                    unpack(0x252529)
+                };
                 if has_tail {
                     tail(p, r, it.right, u, color);
                 }
@@ -907,19 +999,42 @@ impl Scene<'_> {
                 body((panel.size.x - lyric.size.x) * 0.5, 10.);
             }
             Place | Map => {
-                let (name, mark) =
-                    place(&line.words[it.words.clone()]).unwrap_or(("San Francisco, CA", "mappin"));
-                pill(p, r, 20. * u, unpack(0x242428));
-                let mh = if it.kind == Map { 150. } else { 84. };
-                let map = rect(0., 0., panel.size.x, mh);
-                city(p, map, 20. * u, vec2(0.49, 0.57), false, true);
-                let transit = it.kind == Place && it.line.is_multiple_of(2);
-                let color = if transit {
-                    unpack(0xff453a)
-                } else if it.kind == Map {
-                    BLUE
+                let wallet = it.kind == Map;
+                let index = if wallet {
+                    6
                 } else {
-                    unpack(0xbf5af2)
+                    place(&line.words[it.words.clone()]).unwrap_or(2)
+                };
+                let (name, mark) = PLACES[index];
+                pill(
+                    p,
+                    r,
+                    20. * u,
+                    unpack(if wallet { 0x1c1c1e } else { 0x242428 }),
+                );
+                let mh = if wallet { 150. } else { 111. };
+                let map = rect(0., 0., panel.size.x, mh);
+                if !self.sample
+                    && !self.capture
+                    && let Some(image) = place_image(p, index)
+                {
+                    let radii = CornerRadius {
+                        nw: (20. * u) as u8,
+                        ne: (20. * u) as u8,
+                        sw: 0,
+                        se: 0,
+                    };
+                    let uv =
+                        Rect::from_center_size(pos2(0.5, 0.5), vec2(map.aspect_ratio() / 2.5, 1.));
+                    p.add(epaint::RectShape::filled(map, radii, W).with_texture(image.id(), uv));
+                } else {
+                    city(p, map, 20. * u, vec2(0.49, 0.57), false, !wallet);
+                }
+                let transit = !wallet && it.line.is_multiple_of(2);
+                let color = if transit || wallet {
+                    unpack(0xff453a)
+                } else {
+                    unpack(0x8666f5)
                 };
                 if transit {
                     let path = [
@@ -953,43 +1068,62 @@ impl Scene<'_> {
                 };
                 let pin = pin - vec2(0., (11. + 16. * (1. - spring(age, 0.44, 0.65))) * u);
                 let size = if transit { 12. } else { 15. };
-                p.add(Shape::convex_polygon(
-                    vec![
-                        pin + vec2(-9., 6.) * u,
-                        pin + vec2(0., 18.) * u,
-                        pin + vec2(9., 6.) * u,
-                    ],
-                    color,
-                    Stroke::NONE,
-                ));
-                p.circle_filled(pin, size * u, color);
-                symbol(
-                    p,
-                    pin,
-                    if transit { "mappin" } else { mark },
-                    size * 1.1 * u,
-                    W,
-                );
+                if wallet {
+                    p.circle_stroke(
+                        pin + vec2(0., 6. * u),
+                        13. * u,
+                        Stroke::new(0.85 * u, alpha(W, 0.75)),
+                    );
+                    symbol(p, pin, "mappin", 18. * u, color);
+                    p.circle_filled(pin - vec2(0., 5. * u), 3.75 * u, W);
+                    p.circle_filled(pin - vec2(0., 5. * u), 2.9 * u, color);
+                } else {
+                    p.add(Shape::convex_polygon(
+                        vec![
+                            pin + vec2(-9., 6.) * u,
+                            pin + vec2(0., 18.) * u,
+                            pin + vec2(9., 6.) * u,
+                        ],
+                        color,
+                        Stroke::NONE,
+                    ));
+                    p.circle_filled(pin, size * u, color);
+                    symbol(
+                        p,
+                        pin,
+                        if transit { "mappin" } else { mark },
+                        size * 1.1 * u,
+                        W,
+                    );
+                }
                 icon(17., mh - 15., "applelogo", 12., W);
                 cap(39., mh - 15., "Maps", 12., true, W, 34.);
                 body(14., mh + 9.);
-                if it.kind == Map {
-                    icon(20., h - 16., "applelogo", 14., W);
-                    cap(41., h - 16., "Pay", 14., true, W, 28.);
-                    icon(347., h - 26., "location.fill", 18., BLUE);
-                } else {
-                    icon(18., h - 16., "mappin.and.ellipse", 12., alpha(W, 0.6));
-                    let ink = ink::word(p, name, 8);
-                    cap(
-                        29. + (ink.em.x * 6.).min(115.),
-                        h - 16.,
-                        name,
-                        12.,
-                        false,
-                        alpha(W, 0.60),
-                        230.,
-                    );
+                if wallet {
+                    icon(310., h - 29., "applelogo", 14., W);
+                    cap(328., h - 29., "Pay", 14., true, W, 27.);
                 }
+                icon(
+                    18.,
+                    h - 16.,
+                    if wallet {
+                        "location.fill"
+                    } else {
+                        "mappin.and.ellipse"
+                    },
+                    12.,
+                    alpha(W, 0.6),
+                );
+                let ink = ink::word(p, name, 8);
+                cap(
+                    29. + (ink.em.x * 6.).min(115.),
+                    h - 16.,
+                    name,
+                    12.,
+                    false,
+                    alpha(W, 0.60),
+                    230.,
+                );
             }
             Cash => {
                 glass(p, r, 20. * u, unpack(0x19191c));
@@ -1001,32 +1135,47 @@ impl Scene<'_> {
                 }
             }
             Island => {
-                glass(p, r, 48. * u, unpack(0x08080a));
-                icon(
-                    47.,
-                    40.,
-                    mark,
-                    34. * spring(age, 0.42, 0.67),
-                    unpack(0xffd60a),
-                );
+                glass(p, r, 48. * u, Color32::BLACK);
+                let color = match mark {
+                    "cloud.rain.fill" | "heart.fill" => unpack(0xff375f),
+                    "sun.max.fill" | "bolt.fill" => unpack(0xffd60a),
+                    "person.fill" => BLUE,
+                    _ => tint,
+                };
+                icon(47., 40., mark, 32. * spring(age, 0.42, 0.67), color);
                 body(79., 18. + (lyric.size.y.max(44.) - lyric.size.y) * 0.5);
-                let c = if done { green } else { tint };
-                pill(p, rect(18., h - 62., 338., 44.), 22. * u, c);
+                let duration = (line.word_start(it.words.end) - it.start).max(0.1);
+                let done = age >= duration - 0.055;
+                let bar = rect(18., h - 62., 338., 44.);
+                pill(p, bar, 22. * u, alpha(color, 0.18));
+                let mut clip = bar;
+                clip.set_width(bar.width() * (age / duration).clamp(0., 1.));
+                pill(
+                    &p.with_clip_rect(p.clip_rect().intersect(clip)),
+                    bar,
+                    22. * u,
+                    alpha(color, 0.17),
+                );
+                let label = color.lerp_to_gamma(W, 0.45);
                 icon(
-                    158.,
+                    162.,
                     h - 40.,
                     if done { "checkmark" } else { "waveform" },
-                    17.,
-                    W,
+                    14.,
+                    label,
                 );
                 cap(
-                    199.,
+                    193.,
                     h - 40.,
-                    &if done { "Done".into() } else { elapsed(time) },
-                    16.,
+                    &if done {
+                        "Done".into()
+                    } else {
+                        elapsed(time.round())
+                    },
+                    14.,
                     true,
-                    W,
-                    63.,
+                    label,
+                    62.,
                 );
             }
             Card => {
@@ -1072,33 +1221,44 @@ impl Scene<'_> {
             Banner => {
                 for j in (1..=it.stack).rev() {
                     let d = 4. * j as f32 * u;
-                    let behind = r.shrink2(vec2(2. * d, 0.)).translate(vec2(0., d));
-                    pill(p, behind, 20. * u, alpha(unpack(0x777781), 0.54));
+                    let behind = r.shrink2(vec2(4. * d, 0.)).translate(vec2(0., d * 1.8));
+                    glass(p, behind, 20. * u, alpha(unpack(0x39313c), 0.7));
                 }
                 glass(
                     p,
                     r,
                     20. * u,
-                    Color32::from_rgba_premultiplied(21, 21, 24, 195),
+                    Color32::from_rgba_premultiplied(34, 32, 40, 178),
                 );
                 let c = pos(33.165, h / 2.);
-                pill(
-                    p,
-                    Rect::from_center_size(c, Vec2::splat(38.33 * u)),
-                    8.6 * u,
-                    tint,
+                let app_icon = line
+                    .words
+                    .iter()
+                    .enumerate()
+                    .rev()
+                    .filter(|(j, _)| line.word_start(*j) <= time)
+                    .map(|(_, word)| super::icon(word))
+                    .find(|s| !s.is_empty())
+                    .unwrap_or("message.fill");
+                let badge = Rect::from_center_size(c, Vec2::splat(38.33 * u));
+                pill(p, badge, 8.6 * u, tint.lerp_to_gamma(BG, 0.19));
+                for j in 0..12 {
+                    let mut clip = badge;
+                    clip.set_height(badge.height() * (j as f32 + 1.) / 12.);
+                    pill(
+                        &p.with_clip_rect(clip.intersect(p.clip_rect())),
+                        badge,
+                        8.6 * u,
+                        alpha(W, 0.038),
+                    );
+                }
+                p.rect_stroke(
+                    badge,
+                    (8.6 * u) as u8,
+                    Stroke::new(0.9 * u, alpha(W, 0.42)),
+                    StrokeKind::Inside,
                 );
-                let icons = [
-                    "message.fill",
-                    "phone.fill",
-                    "sun.max.fill",
-                    "heart.fill",
-                    "music.note",
-                    "paperplane.fill",
-                    "moon.fill",
-                    "bell.fill",
-                ];
-                symbol(p, c, icons[it.tint], 19. * u, W);
+                symbol(p, c, app_icon, 21. * u, W);
                 if let Some(header) = &panel.header {
                     header.draw(p, pos(62.33, 10.), line, time, u);
                 }
@@ -1125,47 +1285,42 @@ impl Scene<'_> {
                 glass(
                     p,
                     r,
-                    22. * u,
-                    Color32::from_rgba_premultiplied(24, 23, 31, 220),
+                    r.height() * 0.5,
+                    Color32::from_rgba_premultiplied(29, 27, 35, 176),
                 );
-                mid(h * 0.5 - 8.);
-                for (j, col) in [0x5e5ce6, 0xbf5af2, 0x40c8e0].iter().enumerate() {
-                    let points = (0..=74)
-                        .map(|i| {
-                            let f = i as f32 / 74.;
-                            pos(
-                                119. + 148. * f,
-                                h - 17.
-                                    + (f * TAU * 2. + j as f32 * 1.8 + time * 6.).sin()
-                                        * (f * PI).sin()
-                                        * 6.,
-                            )
-                        })
-                        .collect();
-                    p.add(Shape::line(points, Stroke::new(2.5 * u, unpack(*col))));
+                let focus = ease((line.end + 0.7 - time) / 0.8);
+                luminous_edge(p, r, u, time, focus);
+                let last = line.word_start(line.progress(time).0);
+                let pulse = ease((time - last) / 0.39);
+                if pulse < 1. {
+                    let d = 14. * pulse * u;
+                    p.rect_stroke(
+                        r.expand(d),
+                        (r.height() * 0.5 + d).round() as u8,
+                        Stroke::new(1.2 * u, alpha(W, 0.44 * (1. - pulse))),
+                        StrokeKind::Outside,
+                    );
                 }
+                body(
+                    if right_to_left(&line.words) {
+                        panel.size.x - 24. - lyric.size.x
+                    } else {
+                        24.
+                    },
+                    (h - lyric.size.y) * 0.5,
+                );
             }
             Widget | Glance => {
-                let col = self.player.accent.map_or(tint, unpack);
+                let col = self.player.accent.map_or(unpack(0xe5b16c), unpack);
                 glass(p, r, 22. * u, unpack(0x19191d));
                 pill(p, r, 22. * u, alpha(col, 0.21));
                 icon(25., 22., "music.note", 15., W);
                 if it.kind == Widget {
                     cap(76., 22., "Now Playing", 13., true, alpha(W, 0.77), 90.);
                     icon(322., 22., "waveform", 16., W);
-                    body(18., 79. - lyric.size.y * 0.5);
-                    pill(p, rect(18., 127., 313.67, 3.), 1.5 * u, alpha(W, 0.24));
-                    pill(p, rect(18., 127., 313.67 * progress, 3.), 1.5 * u, W);
-                    cap(35., 144., &elapsed(time), 12., false, alpha(W, 0.72), 42.);
-                    cap(
-                        311.,
-                        144.,
-                        &format!("−{}", elapsed(self.player.duration - time)),
-                        12.,
-                        false,
-                        alpha(W, 0.72),
-                        44.,
-                    );
+                    body(18., 94. - lyric.size.y * 0.5);
+                    pill(p, rect(18., 143., 313.67, 3.), 1.5 * u, alpha(W, 0.24));
+                    pill(p, rect(18., 143., 313.67 * progress, 3.), 1.5 * u, W);
                 } else {
                     cap(83., 22., "NOW PLAYING", 11., true, alpha(W, 0.71), 98.);
                     cap(114., 47., &self.player.title, 17., true, W, 200.);
@@ -1204,11 +1359,13 @@ struct Snapshot {
     #[cfg(all(target_os = "macos", not(test)))]
     course: u32,
     points: Arc<[[f64; 3]]>,
+    turns: Arc<[(f32, String)]>,
 }
 
 #[cfg(all(target_os = "macos", not(test)))]
 fn snapshot(p: &Painter, tilt: bool, course: u32) -> Option<Snapshot> {
     unsafe extern "C" {
+        fn verse_guidance(size: *mut usize) -> *const u8;
         fn verse_map(
             tilted: bool,
             course: u32,
@@ -1236,12 +1393,23 @@ fn snapshot(p: &Painter, tilt: bool, course: u32) -> Option<Snapshot> {
     }
     let pixels = unsafe { std::slice::from_raw_parts(ptr, 1800 * 1200 * 4) };
     let image = ColorImage::from_rgba_premultiplied([1800, 1200], pixels);
+    let mut bytes = 0;
+    let data = unsafe { verse_guidance(&mut bytes) };
+    let turns = if data.is_null() || bytes > 1024 * 1024 {
+        Vec::new()
+    } else {
+        serde_json::from_slice::<Vec<(f32, String)>>(unsafe {
+            std::slice::from_raw_parts(data, bytes)
+        })
+        .unwrap_or_default()
+    };
     let snapshot = Snapshot {
         texture: p
             .ctx()
             .load_texture("San Francisco", image, TextureOptions::LINEAR),
         course,
         points: Arc::from(&points[..count]),
+        turns: turns.into(),
     };
     p.ctx()
         .data_mut(|data| data.insert_temp(key, snapshot.clone()));
@@ -1383,6 +1551,15 @@ fn walk_at(points: &[[f64; 3]], progress: f32) -> (usize, f32, f32, f32) {
     )
 }
 
+fn instruction(turns: &[(f32, String)], traveled: f32) -> Option<(f32, &str)> {
+    let (end, phrase) = turns.iter().find(|(end, _)| *end > traveled)?;
+    let street = [" onto ", " on ", " toward "]
+        .iter()
+        .find_map(|sep| phrase.split_once(sep).map(|(_, name)| name))
+        .unwrap_or(phrase);
+    Some((end - traveled, street))
+}
+
 fn travel(progress: f32) -> (usize, f32, f32, f32) {
     let mut lengths = [0_f32; 7];
     for (d, pair) in lengths.iter_mut().zip(POINTS.windows(2)) {
@@ -1416,13 +1593,13 @@ impl Scene<'_> {
         } = *self;
         let tilt = prefs.tilt;
         let full = prefs.expanded && !self.sample;
-        let h = (r.height() * 0.93).min(r.width() * 0.97 / 1.74);
+        let h = r.height().min(r.width() * 0.97 / 1.88);
         let map = if full {
             r
         } else {
-            Rect::from_center_size(r.center(), vec2(1.74 * h, h))
+            Rect::from_center_size(r.center(), vec2(1.88 * h, h))
         };
-        let u = (map.height() / 370.).min(map.width() / 640.);
+        let u = (map.height() / 420.).min(map.width() / 780.);
         let rad = if full { 0. } else { 20. * u };
         let start = player.lines[0].start;
         let duration = (player.duration - start).max(0.1);
@@ -1431,22 +1608,31 @@ impl Scene<'_> {
         let native: Option<Snapshot> = {
             #[cfg(all(target_os = "macos", not(test)))]
             if !self.sample && !self.capture {
-                snapshot(p, tilt, (player.lines.len() % 10) as u32)
+                snapshot(
+                    p,
+                    tilt,
+                    if player.demo {
+                        8
+                    } else {
+                        (player.lines.len() % 10) as u32
+                    },
+                )
             } else {
                 None
             }
             #[cfg(any(not(target_os = "macos"), test))]
             None
         };
-        let (points, seg, t, meters, total, place) = if let Some(snapshot) = native {
-            let path = snapshot.points;
-            let (seg, t, meters, total) = walk_at(&path, progress);
+        let goal = ((line.end - start) / duration).clamp(progress, 1.);
+        let (points, seg, t, meters, total, place, finish) = if let Some(snapshot) = &native {
+            let path = &snapshot.points;
+            let (seg, t, meters, total) = walk_at(path, progress);
             let xy = |v: &[f64; 3]| vec2(v[0] as f32, v[1] as f32);
             let dot = lerp(xy(&path[seg])..=xy(&path[seg + 1]), t);
-            let scale = (map.width() / 1.5).max(map.height()) * 1.67;
+            let scale = (map.width() / 1.5).max(map.height()) * 2.;
             let size = vec2(1.5, 1.) * scale;
             let span = map.size() / size;
-            let origin = (dot - span * vec2(0.56, 0.60)).clamp(Vec2::ZERO, Vec2::splat(1.) - span);
+            let origin = (dot - span * vec2(0.60, 0.59)).clamp(Vec2::ZERO, Vec2::splat(1.) - span);
             let uv = Rect::from_min_size(origin.to_pos2(), span);
             p.add(
                 epaint::RectShape::filled(map, rad.round() as u8, W)
@@ -1456,7 +1642,11 @@ impl Scene<'_> {
                 .iter()
                 .map(|pt| map.min + (xy(pt) - origin) * size)
                 .collect::<Vec<_>>();
-            (pts, seg, t, meters, total, "San Francisco")
+            let (j, end, ..) = walk_at(path, goal);
+            let finish = pts[j].lerp(pts[j + 1], end);
+            let (meters, place) =
+                instruction(&snapshot.turns, progress * total).unwrap_or((meters, "San Francisco"));
+            (pts, seg, t, meters, total, place, finish)
         } else {
             let (seg, t, meters, total) = travel(progress);
             let path = [
@@ -1477,7 +1667,9 @@ impl Scene<'_> {
                 map.center()
                     + vec2(d.x * if tilt { 1. + d.y * 0.24 } else { 1. }, d.y) * map.height()
             });
-            (pts.to_vec(), seg, t, meters, total, STREETS[seg])
+            let (j, end, ..) = travel(goal);
+            let finish = pts[j].lerp(pts[j + 1], end);
+            (pts.to_vec(), seg, t, meters, total, STREETS[seg], finish)
         };
         let p = &p.with_clip_rect(map.intersect(p.clip_rect()));
         let current = points[seg].lerp(points[seg + 1], t);
@@ -1495,27 +1687,31 @@ impl Scene<'_> {
             (16. + pulse * 28.) * u,
             alpha(BLUE, 0.4 * (1. - pulse)),
         );
-        p.circle_filled(current, 13. * u, W);
-        p.circle_filled(current, 10.5 * u, BLUE);
         let drop = spring(age, 0.44, 0.63);
-        let pin = current - vec2(0., (34. + 44. * (1. - drop)) * u);
+        let bounds = map.shrink(18. * u);
+        let mut pin = bounds.clamp(finish - vec2(0., (25. + 42. * (1. - drop)) * u));
+        if pin.distance(current) < 26. * u {
+            let side = if current.x < map.center().x { 1. } else { -1. };
+            pin.x = current.x + side * 26. * u;
+        }
         let red = unpack(0xff453a);
         p.add(Shape::convex_polygon(
             vec![
-                pin + vec2(-11., 11.) * u,
-                pin + vec2(0., 30.) * u,
-                pin + vec2(11., 11.) * u,
+                pin + vec2(-9., 8.) * u,
+                pin + vec2(0., 24.) * u,
+                pin + vec2(9., 8.) * u,
             ],
             red,
             Stroke::NONE,
         ));
-        p.circle_filled(pin, 20. * u, red);
-        p.circle_filled(pin, 13. * u, W);
-        symbol(p, pin, "mappin", 16. * u, red);
-        let lyric = Lyrics::new(p, line, 0..line.words.len(), 0, 24., vec2(267., 84.));
+        p.circle_filled(pin, 16. * u, red);
+        symbol(p, pin, "mappin", 16. * u, W);
+        p.circle_filled(current, 10. * u, W);
+        p.circle_filled(current, 7.5 * u, BLUE);
+        let lyric = Lyrics::new(p, line, 0..line.words.len(), 0, 26., vec2(226., 86.));
         let head = Rect::from_min_size(
-            map.min + vec2(16., 16.) * u,
-            vec2(330., lyric.size.y + 50.) * u,
+            map.min + vec2(14., 14.) * u,
+            vec2(296., lyric.size.y + 47.) * u,
         );
         let glass_color = Color32::from_rgba_premultiplied(27, 29, 34, 231);
         glass(p, head, 18. * u, glass_color);
@@ -1535,17 +1731,17 @@ impl Scene<'_> {
             "arrow.turn.up.right"
         };
         symbol(p, head.min + vec2(29., 32.) * u, dir, 32. * u, W);
-        lyric.draw(p, head.min + vec2(53., 12.) * u, line, time, u);
+        lyric.draw(p, head.min + vec2(58., 12.) * u, line, time, u);
         let info = format!("{} m   {}", (meters / 10.).round() as i32 * 10, place);
         let info_ink = ink::word(p, &info, 8);
         caption(
             p,
-            head.left_bottom() + vec2(53. + (info_ink.em.x * 8.).min(133.), -20.) * u,
+            head.left_bottom() + vec2(58. + (info_ink.em.x * 8.).min(112.), -20.) * u,
             &info,
             16. * u,
             false,
             alpha(W, 0.77),
-            267. * u,
+            222. * u,
         );
         let remaining = (player.duration - time).max(0.);
         let foot =
@@ -1553,7 +1749,7 @@ impl Scene<'_> {
         glass(p, foot, 18. * u, glass_color);
         for (i, (title, value)) in [
             ("arrival", clock(remaining, self.sample || self.capture)),
-            ("min", elapsed(remaining)),
+            ("min", elapsed(remaining.round())),
             ("km", format!("{:.1}", (1. - progress) * total * 0.001)),
         ]
         .iter()
@@ -1571,9 +1767,9 @@ impl Scene<'_> {
                 74. * u,
             );
         }
-        let brand = map.right_bottom() - vec2(39., 22.) * u;
-        symbol(p, brand - vec2(26. * u, 0.), "applelogo", 16. * u, W);
-        caption(p, brand, "Maps", 15. * u, true, W, 39. * u);
+        let brand = map.right_bottom() - vec2(33., 18.) * u;
+        symbol(p, brand - vec2(20. * u, 0.), "applelogo", 11. * u, W);
+        caption(p, brand, "Maps", 11. * u, true, W, 39. * u);
     }
 }
 
@@ -1615,6 +1811,19 @@ mod tests {
         assert_eq!(items[2].stack, 0);
         assert!(items[3].stack <= 1);
         assert_eq!(items[4].start, lines[3].end + 1.);
+    }
+
+    #[test]
+    fn location_cards_use_known_presets() {
+        for (index, word) in ["city", "sea", "home", "road", "plane", "mountain"]
+            .into_iter()
+            .enumerate()
+        {
+            let words = [word.to_string()];
+            assert_eq!(place(&words), Some(index));
+            assert!(index < PLACES.len());
+        }
+        assert_eq!(place(&["blue".to_string()]), None);
     }
 
     #[test]
@@ -1694,6 +1903,17 @@ mod tests {
         assert_eq!(walk_at(&points, 0.125), (0, 0.5, 12.5, 100.));
         assert_eq!(walk_at(&points, 0.25), (2, 0., 75., 100.));
         assert_eq!(walk_at(&points, 1.), (2, 1., 0., 100.));
+    }
+
+    #[test]
+    fn map_shows_distance_to_next_turn_instead_of_next_vertex() {
+        let turns = [
+            (16., "Walk on First Street".to_owned()),
+            (80., "Turn left onto Second Street".to_owned()),
+        ];
+        assert_eq!(instruction(&turns, 12.), Some((4., "First Street")));
+        assert_eq!(instruction(&turns, 16.), Some((64., "Second Street")));
+        assert_eq!(instruction(&turns, 80.), None);
     }
 
     #[test]

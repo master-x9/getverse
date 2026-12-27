@@ -1,12 +1,77 @@
 #import <MapKit/MapKit.h>
 
-// Only preset San Francisco walks leave the app. No lyrics or user location.
+// All locations are presets. Neither the lyrics nor the Mac's location are sent.
+static MKMapSnapshotOptions *camera(CLLocationCoordinate2D center, NSSize size, double distance, double pitch, double heading) {
+    MKMapSnapshotOptions *options = [MKMapSnapshotOptions new];
+    options.size = size;
+    options.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    if (@available(macOS 14, *)) {
+        MKStandardMapConfiguration *config = [[MKStandardMapConfiguration alloc]
+            initWithElevationStyle:pitch ? MKMapElevationStyleRealistic : MKMapElevationStyleFlat];
+        config.pointOfInterestFilter = MKPointOfInterestFilter.filterExcludingAllCategories;
+        options.preferredConfiguration = config;
+    }
+    options.camera = [MKMapCamera cameraLookingAtCenterCoordinate:center fromDistance:distance pitch:pitch heading:heading];
+    return options;
+}
+
+static const unsigned char *rgba(MKMapSnapshot *map, size_t w, size_t h) {
+    CGImageRef image = [map.image CGImageForProposedRect:NULL context:nil hints:nil];
+    if (!image || !map.image.size.width || !map.image.size.height) return NULL;
+    // eframe copies the result immediately on the main thread.
+    static NSMutableData *pixels;
+    if (!pixels) pixels = [NSMutableData dataWithLength:1800 * 1200 * 4];
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef ctx = CGBitmapContextCreate(pixels.mutableBytes, w, h, 8, w * 4,
+                                            space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!ctx) return NULL;
+    CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), image);
+    CGContextRelease(ctx);
+    return pixels.bytes;
+}
+
+const unsigned char *verse_place(unsigned i) {
+    static const double locations[][4] = {
+        {1.2820,103.8625,850,28}, {21.2765,-157.8275,960,32},
+        {37.7952,-122.3939,620,25}, {37.8199,-122.4783,2400,27},
+        {37.6213,-122.3790,2500,8}, {37.7425,-119.5936,2900,82},
+        {40.7580,-73.9855,440,5}
+    };
+    enum { count = sizeof(locations) / sizeof(*locations) };
+    if (i >= count) return NULL;
+    static MKMapSnapshot *images[count];
+    static MKMapSnapshotter *pending[count];
+    static NSTimeInterval retry[count];
+    if (images[i]) return rgba(images[i], 800, 320);
+    if (!pending[i] && NSDate.timeIntervalSinceReferenceDate >= retry[i]) {
+        const double *pt = locations[i];
+        MKMapSnapshotOptions *options = camera(CLLocationCoordinate2DMake(pt[0],pt[1]),
+            NSMakeSize(400,160),pt[2],52,pt[3]);
+        pending[i] = [[MKMapSnapshotter alloc] initWithOptions:options];
+        [pending[i] startWithCompletionHandler:^(MKMapSnapshot *result, NSError *error) {
+            images[i] = result;
+            pending[i] = nil;
+            retry[i] = NSDate.timeIntervalSinceReferenceDate + 60;
+        }];
+    }
+    return NULL;
+}
+
 static MKMapItem *waypoint(double lat, double lon) {
     if (@available(macOS 26, *)) {
         return [[MKMapItem alloc] initWithLocation:[[CLLocation alloc] initWithLatitude:lat longitude:lon] address:nil];
     } else {
         return [[MKMapItem alloc] initWithPlacemark:[[MKPlacemark alloc] initWithCoordinate:CLLocationCoordinate2DMake(lat, lon)]];
     }
+}
+
+// Keep the instructions paired with the same polyline that provided the pixels.
+static NSData *guidance;
+
+const unsigned char *verse_guidance(size_t *length) {
+    *length = guidance.length;
+    return guidance.bytes;
 }
 
 const unsigned char *verse_map(bool tilted, unsigned course, double *points, size_t *count) {
@@ -20,7 +85,6 @@ const unsigned char *verse_map(bool tilted, unsigned course, double *points, siz
     static MKMapSnapshot *shots[2];
     static MKMapSnapshotter *pending[2];
     static NSTimeInterval retry[2];
-    static NSMutableData *pixels;
     static MKDirections *request;
     static MKPolyline *route;
     static unsigned current = UINT_MAX;
@@ -31,6 +95,7 @@ const unsigned char *verse_map(bool tilted, unsigned course, double *points, siz
         [request cancel];
         request = nil;
         route = nil;
+        guidance = nil;
         for (int i = 0; i < 2; ++i) {
             [pending[i] cancel];
             pending[i] = nil;
@@ -49,9 +114,17 @@ const unsigned char *verse_map(bool tilted, unsigned course, double *points, siz
             request = [[MKDirections alloc] initWithRequest:r];
             [request calculateDirectionsWithCompletionHandler:^(MKDirectionsResponse *result, NSError *error) {
                 if (generation != revision) return;
-                MKPolyline *path = result.routes.firstObject.polyline;
-                if (path.pointCount > 1) route = path;
-                else retry[0] = NSDate.timeIntervalSinceReferenceDate + 60;
+                MKRoute *walk = result.routes.firstObject;
+                if (walk.polyline.pointCount > 1) {
+                    route = walk.polyline;
+                    NSMutableArray *turns = [NSMutableArray array];
+                    double distance = 0;
+                    for (MKRouteStep *step in walk.steps) {
+                        distance += step.distance;
+                        if (step.instructions.length) [turns addObject:@[@(distance),step.instructions]];
+                    }
+                    guidance = [NSJSONSerialization dataWithJSONObject:turns options:0 error:nil];
+                } else retry[0] = NSDate.timeIntervalSinceReferenceDate + 60;
                 request = nil;
             }];
         }
@@ -62,12 +135,9 @@ const unsigned char *verse_map(bool tilted, unsigned course, double *points, siz
     MKMapSnapshot *map = shots[tilted];
     if (!map) {
         if (!pending[tilted] && NSDate.timeIntervalSinceReferenceDate >= retry[tilted]) {
-            MKMapSnapshotOptions *options = [MKMapSnapshotOptions new];
-            options.size = NSMakeSize(900, 600);
-            options.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
-            options.camera = [MKMapCamera cameraLookingAtCenterCoordinate:center
-                         fromDistance:MAX(1750, 3.3 * MAX(bounds.size.width, bounds.size.height) * MKMetersPerMapPointAtLatitude(center.latitude))
-                         pitch:tilted ? 45 : 0 heading:0];
+            double span = MAX(bounds.size.width, bounds.size.height) * MKMetersPerMapPointAtLatitude(center.latitude);
+            MKMapSnapshotOptions *options = camera(center, NSMakeSize(900,600), MAX(1050,2.58 * span),
+                                                  tilted ? 47 : 0, tilted ? -10 : 0);
             pending[tilted] = [[MKMapSnapshotter alloc] initWithOptions:options];
             [pending[tilted] startWithCompletionHandler:^(MKMapSnapshot *snapshot, NSError *error) {
                 if (generation != revision) return;
@@ -79,17 +149,6 @@ const unsigned char *verse_map(bool tilted, unsigned course, double *points, siz
         return NULL;
     }
     NSSize size = map.image.size;
-    CGImageRef image = [map.image CGImageForProposedRect:NULL context:nil hints:nil];
-    if (!image || !size.width || !size.height) return NULL;
-    // eframe copies the result immediately on the main thread.
-    if (!pixels) pixels = [NSMutableData dataWithLength:1800 * 1200 * 4];
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef ctx = CGBitmapContextCreate(pixels.mutableBytes, 1800, 1200, 8, 1800 * 4,
-                                            space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGColorSpaceRelease(space);
-    if (!ctx) return NULL;
-    CGContextDrawImage(ctx, CGRectMake(0, 0, 1800, 1200), image);
-    CGContextRelease(ctx);
     NSPoint north = [map pointForCoordinate:CLLocationCoordinate2DMake(center.latitude + 0.001, center.longitude)];
     BOOL flipped = north.y < [map pointForCoordinate:center].y;
     *count = MIN(*count, route.pointCount);
@@ -104,7 +163,7 @@ const unsigned char *verse_map(bool tilted, unsigned course, double *points, siz
         points[i * 3 + 1] = flipped ? pos.y / size.height : 1 - pos.y / size.height;
         points[i * 3 + 2] = metres;
     }
-    return pixels.bytes;
+    return rgba(map,1800,1200);
 }
 
 // Use the same time zone as the host app, including a possible midnight rollover.

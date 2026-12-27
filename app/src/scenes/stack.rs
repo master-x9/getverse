@@ -67,15 +67,17 @@ impl Scene<'_> {
         let duration = |i| (line.word_start(i + 1) - line.word_start(i)).max(0.01);
         let mean = (start..end).map(duration).sum::<f32>() / (end - start) as f32;
         let cap = ink::word(self.p, "H", self.prefs.font).em.y.max(0.5);
-        let base = h * (if lens { 0.147 / 0.46 } else { 0.075 / 0.56 }) / cap * self.prefs.scale;
+        let base = h * (if lens { 0.147 / 0.56 } else { 0.075 / 0.56 }) / cap * self.prefs.scale;
         let mut rows = Vec::with_capacity(end - start);
         let mut height = 0.;
         let mut widest = 0_f32;
+        let mut descender = 0.;
         for i in start..end {
             let t = line.times[i];
             let (factor, width_limit) = if lens {
                 match (end - start, i - start) {
-                    (3, 0 | 2) => (0.68, 0.42 * 0.58),
+                    (3, 0) => (0.68, 0.42 * 0.58),
+                    (3, 2) => (0.64, 0.42 * 0.58),
                     (2, 1) => (0.85, 0.42 * 0.72),
                     _ => (1., 0.42),
                 }
@@ -98,15 +100,16 @@ impl Scene<'_> {
             let word_width = text.advance.max(text.em.x).max(0.1);
             let width = word_width + if mark.is_some() { 0.84 } else { 0. };
             let size = (base * factor)
-                .min(w * width_limit * if lens { 1.25 } else { 1. } / word_width)
+                .min(w * width_limit * if lens && factor < 1. { 1.25 } else { 1. } / word_width)
                 .min(w * 0.78 / width);
             let width = width * size;
             widest = widest.max(width);
             // Pad the real glyph path, which includes marks outside the Latin cap height.
             let extent = text.em.y.max(if mark.is_some() { 0.8 } else { 0. })
                 + if boxed && id == 0 { 0.24 } else { 0. };
-            let pitch = (size * if lens { 0.98 } else { 1.12 })
+            let pitch = (size * if lens { 1.07 } else { 1.14 })
                 .max(size * (extent + 0.04) + width * angle.sin().abs());
+            let below = (text.em.y * 0.5 + text.offset.y).clamp(0., 0.22);
             rows.push(Row {
                 index: i,
                 text,
@@ -117,16 +120,26 @@ impl Scene<'_> {
                 pos: vec2(width * 0.5, height + pitch * 0.5),
             });
             height += pitch;
+            if lens && i + 2 == end {
+                descender = size * below;
+            }
         }
-        let fit = (h * if lens { 1.09 } else { 0.95 } / height.max(1.)).min(1.);
+        let fit = (h * if lens { 1.13 } else { 0.975 } / height.max(1.)).min(1.);
         for row in &mut rows {
             let offset = word_value(line.times[row.index], 0xb77ba08a779faa65);
             row.pos.x = match id {
-                0 => row.pos.x - widest * 0.5 + w * 0.14 * (offset - 0.2),
+                0 => row.pos.x - widest * 0.5 + w * 0.14 * (offset - 0.45),
                 2 => w * 0.06 * (2. * offset - 1.),
                 _ => w * 0.045 * (2. * offset - 1.),
             };
             row.pos.y -= height * 0.5;
+            // The baseline sits below the lens center. Preserve descenders during the warp.
+            if lens {
+                row.pos.y += row.size * (row.text.offset.y + 0.35).clamp(-0.05, 0.27);
+                if row.index + 1 == end {
+                    row.pos.y += 0.5 * descender;
+                }
+            }
             row.pos *= fit;
             row.size *= fit;
         }
@@ -155,30 +168,27 @@ impl Scene<'_> {
         let age = time - line.word_start(k);
         let phase = bounce(age);
         let rows = self.rows(line, k + 1);
-        let old_line = if k > 0 {
-            line
-        } else {
-            &player.lines[n.saturating_sub(1)]
-        };
-        let old = if phase == 1. || k == 0 && (n == 0 || time > old_line.end + 0.8) {
+        let old = if k == 0 || phase == 1. {
             Vec::new()
         } else {
-            self.rows(old_line, if k > 0 { k } else { old_line.words.len() })
+            self.rows(line, k)
         };
         let project = wall(id, if self.sample { 0. } else { self.clock() }, r.size());
         let paper = prefs.colors[1];
         let dark = contrast(paper);
-        for (departing, source, list) in [(true, old_line, &old), (false, line, &rows)] {
+        for (departing, list) in [(true, &old), (false, &rows)] {
             for row in list {
                 let i = row.index;
-                if departing && (age >= 0.15 || k > 0 && i >= rows[0].index) {
+                if departing && (age >= 0.15 || i >= rows[0].index) {
                     continue;
                 }
-                let t = source.times[i];
+                let t = line.times[i];
                 let mut pos = row.pos;
                 let mut size = row.size;
                 let mut fade = if departing {
                     1. - phase
+                } else if k == 0 && age >= 0. {
+                    1.
                 } else {
                     bounce(time - t as f32)
                 };
@@ -224,14 +234,14 @@ impl Scene<'_> {
                     };
                     let box_size = text_size + size * pad;
                     if !self.sample {
-                        for j in 1..=4 {
-                            let d = size * j as f32 * 0.012;
+                        for j in 1..=9 {
+                            let d = size * j as f32 * 0.035;
                             surface(
                                 p,
                                 None,
                                 box_size + Vec2::splat(d),
-                                alpha(BG, 0.065 * fade),
-                                |v| warp(v + vec2(0., d)),
+                                alpha(BG, (0.105 - 0.01 * j as f32) * fade),
+                                |v| warp(v + vec2(0., d * 0.21)),
                             );
                         }
                     }
@@ -240,9 +250,9 @@ impl Scene<'_> {
                 let color = if row.boxed {
                     dark
                 } else if active && id == 0 {
-                    prefs.colors[2]
-                } else {
                     accent
+                } else {
+                    alpha(prefs.colors[2], 0.8)
                 };
                 surface(p, Some(row.text.id()), text_size, alpha(color, fade), warp);
                 if let Some(mark) = &row.mark {

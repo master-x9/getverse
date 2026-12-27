@@ -93,6 +93,8 @@ fn live_cover(i: usize) -> Option<i32> {
     (value >= 0).then_some(value)
 }
 
+// Two demo lines with 200 ms of lead and 500 ms of release.
+pub const DEMO_LOOP: f32 = 0.2 + 1.75 + 1.5 + 0.5;
 pub const DEMO: [&str; 10] = [
     "Chase the evening sun",
     "Under a velvet sky, the trains go by",
@@ -191,7 +193,7 @@ impl Line {
             let span = if let Some(&(_, at)) = following {
                 at - begin
             } else {
-                // Verci caps inferred singing time so a long instrumental break stays empty.
+                // Cap inferred singing time so a long instrumental break stays empty.
                 next.map_or(5., |at| at - begin)
                     .clamp(0.2, 1.2 + 0.18 * total)
             };
@@ -677,6 +679,8 @@ impl Player {
         } else if self.playing {
             self.pos = if self.follow {
                 self.track.at + dt
+            } else if self.demo {
+                (self.pos + dt) % DEMO_LOOP
             } else {
                 (self.pos + dt) % self.duration
             };

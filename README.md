@@ -49,13 +49,16 @@ Drop a matching pair like `Song.m4a` and `Song.lrc` into Verse. It reads both li
 [00:05.00]<00:05.00>Home <00:05.72>before <00:06.44>the <00:06.78>dawn<00:07.60>
 ```
 
+Each style has its own two-line gallery preview. A playing track or timed file uses the full lyric timeline.
+
 Use **Playback** to shift the lyrics in 0.1-second steps. Press <kbd>Space</kbd> in the gallery to pause or resume. **Playback → Style demo** brings back the silent preview.
 
 ## Privacy and compatibility
 
 - **Lock Screen** starts enabled for the primary display. Anyone nearby can read the lyrics. Disable it in the menu bar or Lock Screen settings. This feature uses private macOS window APIs and may stop working across OS updates.
 - **Automatic lyrics** sends the title and artist of connected tracks to [LRCLIB](https://lrclib.net/) when local lyrics are missing. Turn it off in Playback before connecting for local lyrics only.
-- **Artwork matching** is optional. It can fetch Spotify covers from `i.scdn.co`. The map style can request Apple Maps tiles and walking directions for preset routes in San Francisco. It does not need your location.
+- **Artwork matching** is optional. It can fetch Spotify covers from `i.scdn.co`.
+- **Map scenes** can request snapshots of seven preset places and walking directions for ten preset routes in San Francisco. Verse sends only preset coordinates to Apple Maps, without your lyrics or location. A drawn map appears offline.
 
 ## Build from source
 

@@ -92,7 +92,7 @@ fn highlight_and_symbol_selection() {
     assert_eq!(icon("…wait!"), "hourglass");
     assert_eq!(icon("minute"), "clock.fill");
     assert_eq!(icon("पानी।"), "drop.fill");
-    assert_eq!(icon("you"), "");
+    assert_eq!(icon("you"), "person.fill");
 }
 
 fn icon(word: &str) -> &'static str {
@@ -103,7 +103,10 @@ fn icon(word: &str) -> &'static str {
         .unwrap_or_default()
         .to_lowercase();
     match word.as_str() {
-        "alone" => "person.fill",
+        "alone" | "you" | "your" | "me" => "person.fill",
+        "name" => "signature",
+        "paper" => "newspaper.fill",
+        "lucky" => "clock.arrow.circlepath",
         "together" | "friends" | "people" => "person.2.fill",
         "love" | "loved" | "lover" | "heart" | "hearts" | "kiss" | "दिल" | "प्यार" => {
             "heart.fill"
@@ -152,7 +155,7 @@ fn icon(word: &str) -> &'static str {
         "eyes" | "eye" | "look" | "see" | "watch" | "seen" | "आँखें" => "eye.fill",
         "hold" | "held" | "hand" | "hands" | "stop" => "hand.raised.fill",
         "touch" | "feel" => "hand.tap.fill",
-        "ear" | "hear" | "hearing" | "listen" | "heard" => "ear.fill",
+        "ear" | "hear" | "hearing" | "listen" | "heard" => "ear",
         "call" | "phone" | "calling" => "phone.fill",
         "text" | "message" => "message.fill",
         "letter" => "envelope.fill",
@@ -203,7 +206,7 @@ fn icon(word: &str) -> &'static str {
         _ => "",
     }
 }
-// Verci derives the layout from the word's start time, never the animation clock.
+// Derive the layout from the word's start time, never the animation clock.
 fn word_value(start: f64, salt: u64) -> f32 {
     let bits = start.to_bits();
     let x = bits.wrapping_mul(0x9e3779b97f4a7c15).wrapping_add(salt);
@@ -309,7 +312,7 @@ impl Scene<'_> {
             13 => self.wall_text(n, accent),
             14 => self.butter(n, k, accent),
             15 | 18 => self.kinetic(n, k, accent),
-            16 | 17 => self.magnetic(n, k, accent),
+            16 | 17 => self.magnetic(n, accent),
             _ => unreachable!(),
         }
     }

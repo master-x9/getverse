@@ -373,6 +373,20 @@ fn player_icon(p: &Painter, c: Pos2, i: usize, size: f32) {
         ));
     }
 }
+const PREVIEW_LINES: [usize; 19] = [0, 2, 4, 8, 6, 2, 4, 8, 6, 2, 4, 6, 4, 5, 1, 2, 3, 7, 8];
+
+fn gallery_stage(hero: Rect, id: usize) -> Rect {
+    let height = (hero.height() - 318.).max(120.);
+    let center = hero.center_top() + vec2(0., 86. + height * 0.5);
+    let ratio = match id {
+        16 => 1.72,
+        17 => 1.82,
+        _ => 1.,
+    };
+    let width = (hero.width() * 0.67).max(320.).min(hero.width() - 64.);
+    Rect::from_center_size(center, vec2(width, height / ratio))
+}
+
 fn stack_stage(screen: Rect) -> Rect {
     Rect::from_min_size(
         screen.min + vec2(0., screen.height() * 0.28),
@@ -395,7 +409,7 @@ impl App {
         };
         prefs.style = prefs.style.min(18);
         prefs.font = prefs.font.min(FONTS.len() - 1);
-        prefs.scale = prefs.scale.clamp(0.7, 1.6);
+        prefs.scale = prefs.scale.clamp(0.5, 1.6);
         prefs.delay = prefs.delay.clamp(-20., 20.);
         if !prefs.keep {
             prefs.delay = 0.
@@ -474,7 +488,7 @@ impl App {
     }
     fn preview(&mut self, ui: &Ui, p: &Painter, r: Rect) {
         if self.player.online || self.player.active.is_none() || !self.player.lines.is_empty() {
-            self.scene(p, r, self.browse, false);
+            self.playback(p, r, self.browse);
             return;
         }
         let c = r.center();
@@ -501,14 +515,25 @@ impl App {
             self.player.find_lyrics();
         }
     }
-    fn scene(&self, p: &Painter, r: Rect, id: usize, sample: bool) {
-        let mut prefs = self.prefs.clone();
-        let mut time = self.current();
-        if self.player.demo {
-            time = time.rem_euclid(self.player.duration);
-        } else {
-            time += 0.18;
+    fn playback(&self, p: &Painter, r: Rect, id: usize) {
+        if !self.player.demo {
+            self.scene(p, r, id, false);
+            return;
         }
+        let phase = self.current().rem_euclid(song::DEMO_LOOP);
+        let mut layer = p.clone();
+        layer.multiply_opacity((phase / 0.16).min((song::DEMO_LOOP - phase) / 0.24).min(1.));
+        let at = self.player.lines[PREVIEW_LINES[id]].start - 0.2 + phase;
+        self.scene_at(&layer, r, id, false, at);
+    }
+
+    fn scene(&self, p: &Painter, r: Rect, id: usize, sample: bool) {
+        let at = self.current() + if self.player.demo { 0. } else { 0.18 };
+        self.scene_at(p, r, id, sample, at)
+    }
+
+    fn scene_at(&self, p: &Painter, r: Rect, id: usize, sample: bool, mut time: f32) {
+        let mut prefs = self.prefs.clone();
         let mut who = &self.player;
         let glance = id == 12
             && who
@@ -550,30 +575,9 @@ impl App {
         }
         if sample {
             // A fixed, settled moment for each card. Hover never advances the demo.
-            const THUMBNAILS: [(usize, f32); 19] = [
-                (3, 1.47),
-                (2, 1.49),
-                (4, 1.49),
-                (0, 1.52),
-                (1, 1.56),
-                (3, 1.58),
-                (3, 1.33),
-                (6, 1.43),
-                (6, 1.55),
-                (2, 1.57),
-                (5, 1.57),
-                (4, 1.55),
-                (7, 1.55),
-                (4, 1.30),
-                (6, 1.55),
-                (6, 1.55),
-                (0, -0.20),
-                (0, -0.25),
-                (1, 1.5),
-            ];
-            let (n, at) = THUMBNAILS[id];
+            let n = PREVIEW_LINES[id] + 1;
             who = &self.demo;
-            time = who.lines[n].start + at;
+            time = who.lines[n].start + 1.23;
             prefs.scale = 1.;
             if prefs.auto
                 && let Some(color) = self.player.accent
@@ -584,14 +588,13 @@ impl App {
         } else if !who.demo && time > who.lines.last().unwrap().end + 0.8 {
             return;
         }
-        let mut layer = p.with_clip_rect(r.intersect(p.clip_rect()));
-        if who.demo && !sample {
-            layer.multiply_opacity(
-                (time / 0.16)
-                    .min((who.duration - time) / 0.24)
-                    .clamp(0., 1.),
-            )
-        } else if !who.demo {
+        let mut clip = r;
+        if !sample && matches!(id, 16 | 17) {
+            // The record grooves and rose petals extend above the center of the lettering.
+            clip.min.y -= r.height() * 0.13;
+        }
+        let mut layer = p.with_clip_rect(clip.intersect(p.clip_rect()));
+        if !who.demo {
             layer.multiply_opacity(scenes::ease(
                 (who.lines.last().unwrap().end + 0.8 - time) / 0.35,
             ));
@@ -613,6 +616,9 @@ impl App {
         let rect = epaint::RectShape::filled(r, if hero { 0 } else { 21 }, W)
             .with_texture(texture.id(), Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)));
         p.add(rect);
+        if hero {
+            sky::shade(p, r);
+        }
     }
     fn gallery(&mut self, ui: &mut Ui) {
         let screen = ui.max_rect();
@@ -641,7 +647,7 @@ impl App {
             let id = self.browse;
             if ui.is_rect_visible(hero) {
                 self.background(&p, hero, id, true);
-                let details = hero.bottom() - 202.;
+                let details = hero.bottom() - 198.;
                 let panel = match self.tab {
                     0 => 0.,
                     1 => 410.,
@@ -650,17 +656,17 @@ impl App {
                 let inset = ui
                     .ctx()
                     .animate_value_with_time(ui.id().with("panel"), panel, 0.21);
-                let left_margin = (w * 0.12 - inset * 0.12).max(60.);
-                let rect = Rect::from_min_max(
-                    pos2(left_margin, y + 68.),
-                    pos2(w - left_margin - inset, details - 12.),
-                );
+                let rect =
+                    gallery_stage(Rect::from_min_max(hero.min, hero.max - vec2(inset, 0.)), id);
                 let mut stage = p.clone();
                 let now = ui.input(|i| i.time);
                 let start_time = ui.ctx().data_mut(|d| {
                     let entry =
                         d.get_temp_mut_or_insert_with(ui.id().with("stage"), || (id, now - 1.));
                     if entry.0 != id {
+                        if self.player.demo {
+                            self.player.pos = 0.;
+                        }
                         *entry = (id, now)
                     }
                     entry.1
@@ -830,8 +836,8 @@ impl App {
             });
             let cols = (((w - pad * 2. + 22.) / 254.).floor() as usize).max(1);
             let cw = ((w - pad * 2. + 22.) / cols as f32 - 22.).min(380.);
-            let ch = cw * 0.57;
-            let step = ch + 75.;
+            let ch = cw * 0.625;
+            let step = ch + 71.;
             let top = head + 31.;
             let mut index = 0;
             for (i, name) in NAMES.iter().enumerate() {
@@ -907,13 +913,12 @@ impl App {
                     DIM,
                 );
                 if i >= 13 {
-                    p.text(
-                        pos2(card.right(), card.bottom() + 19.),
-                        Align2::RIGHT_CENTER,
-                        "New",
-                        bold(11.),
-                        unpack(PALETTE[0]),
-                    );
+                    let label = p.layout_no_wrap(name.to_string(), bold(13.5), W);
+                    let c = pos2(x + label.size().x + 27., card.bottom() + 19.);
+                    let color =
+                        [0xff523c, 0xffdd62, 0xffb749, 0xff546f, 0xffb4c4, 0xffe0c4][i - 13];
+                    p.rect_filled(Rect::from_center_size(c, vec2(37., 16.)), 8, unpack(color));
+                    p.text(c, Align2::CENTER_CENTER, "New", bold(11.), BG);
                 }
             }
             if index == 0 {
@@ -957,13 +962,13 @@ impl App {
             );
         };
         let y = 34.;
-        let mut x = w * 0.5 - 174.;
-        glass(center(w * 0.5, y, 356., 44.));
+        let mut x = w * 0.5 - 164.;
+        glass(center(w * 0.5, y, 336., 44.));
         for (i, (label, width)) in [
             ("Size", 58.),
             ("Font", 60.),
             ("Lock Screen", 110.),
-            ("Aesthetics", 120.),
+            ("Aesthetics", 100.),
         ]
         .into_iter()
         .enumerate()
@@ -1309,6 +1314,11 @@ impl App {
                         player.toggle()
                     }
                     let mut t = player.pos;
+                    let end = if player.demo {
+                        song::DEMO_LOOP
+                    } else {
+                        player.duration
+                    };
                     if player.follow && player.duration > 0. {
                         ui.add(
                             ProgressBar::new((t / player.duration).clamp(0., 1.))
@@ -1316,7 +1326,7 @@ impl App {
                         );
                     } else if !player.follow
                         && ui
-                            .add(Slider::new(&mut t, 0.0..=player.duration).show_value(false))
+                            .add(Slider::new(&mut t, 0.0..=end).show_value(false))
                             .changed()
                     {
                         player.seek(t)
@@ -1375,7 +1385,7 @@ impl App {
                 ui.label(RichText::new("A").font(bold(13.)));
                 ui.spacing_mut().slider_width = 232.;
                 ui.add(
-                    Slider::new(&mut prefs.scale, 0.7..=1.6)
+                    Slider::new(&mut prefs.scale, 0.5..=1.5)
                         .step_by(0.01)
                         .show_value(false),
                 );
@@ -1474,7 +1484,7 @@ impl App {
                 11 if self.prefs.expanded => r,
                 _ => Rect::from_center_size(r.center(), r.size() * 0.75),
             };
-            self.scene(&p, stage, self.prefs.style, false);
+            self.playback(&p, stage, self.prefs.style);
             ctx.request_repaint();
         });
     }
@@ -1550,7 +1560,7 @@ impl eframe::App for App {
                 _ => (),
             }
         } else {
-            self.player.pos = self.frame as f32 / 60.
+            self.player.pos = self.frame as f32 / 80.
         }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             if self.tab > 0 {
@@ -1671,6 +1681,29 @@ fn lock_lyrics_require_playing_timed_content() {
     app.player.lines.clear();
     assert!(!app.lock_lyrics());
 }
+#[test]
+fn preview_loops_are_separate_from_song_playback() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, Some("test.png".into()));
+    let hero = Rect::from_min_size(Pos2::ZERO, vec2(1180., 740. * 0.795));
+    for (id, &n) in PREVIEW_LINES.iter().enumerate() {
+        let rect = gallery_stage(hero, id);
+        assert!(rect.top() >= 85.99 && rect.bottom() < 357.);
+        let l = &app.player.lines;
+        assert!((l[n + 1].end + 0.5 - (l[n].start - 0.2) - song::DEMO_LOOP).abs() < 0.0001);
+    }
+    let mut frame = |at| {
+        app.player.pos = at;
+        let out = ctx.run(RawInput::default(), |ctx| {
+            app.playback(&ctx.layer_painter(LayerId::background()), hero, 3);
+        });
+        stack_words(&app, &ctx, &out.shapes, false).pop().unwrap().0
+    };
+    assert_eq!(frame(0.29), "A");
+    assert_eq!(frame(0.29 + song::DEMO_LOOP), "A");
+    assert_eq!(frame(2.04), "Stay");
+}
+
 #[test]
 fn delay_limits() {
     assert_eq!(change_delay(19.98, 1.), 20.);
@@ -1825,6 +1858,26 @@ fn rendered_words_follow_the_mechanics_sheet() {
 }
 
 #[test]
+fn a_line_change_replaces_the_whole_stack() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, Some("test.png".into()));
+    app.player.pos = app.player.lines[1].start + 0.025;
+    for id in 0..4 {
+        let out = ctx.run(RawInput::default(), |ctx| {
+            app.scene(
+                &ctx.layer_painter(LayerId::background()),
+                center(350., 200., 640., 360.),
+                id,
+                false,
+            );
+        });
+        let words = stack_words(&app, &ctx, &out.shapes, false);
+        assert_eq!(words.len(), 1, "{words:?}");
+        assert_eq!(words[0].0, app.player.lines[1].words[0]);
+    }
+}
+
+#[test]
 fn stack_reveals_sung_words_and_ignores_hover() {
     let ctx = Context::default();
     let mut app = App::new(&ctx, Some("test.png".into()));
@@ -1922,9 +1975,7 @@ fn gallery_interactions_and_scenes() {
                     assert_eq!(words, ["Chase"]);
                 } else if t == 1.94 {
                     assert_eq!(words, ["Chase", "the", "evening", "sun"]);
-                } else if t == 2.60 {
-                    assert!(words.ends_with(&["sun", "Under"]));
-                } else if t == 2.72 {
+                } else if t == 2.60 || t == 2.72 {
                     assert_eq!(words, ["Under"]);
                 }
             }

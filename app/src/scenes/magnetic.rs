@@ -1,6 +1,6 @@
 use super::*;
 use crate::{ink::Ink, song::Line};
-use std::{ops::Range, sync::OnceLock};
+use std::sync::OnceLock;
 
 #[derive(Clone, Copy)]
 struct Dot {
@@ -83,7 +83,7 @@ fn stem(y: f32) -> f32 {
 // Offset whorls overlap toward the centre. Shading is strongest at the
 // rolled edge of each petal and falls away where one folds behind another.
 fn bloom(p: Vec2) -> f32 {
-    let q = (p - vec2(-0.018, -0.31)) / vec2(0.642, 0.544);
+    let q = (p - vec2(-0.002, -0.575)) / vec2(0.697, 0.698);
     if q.length_sq() > 1.24 {
         return 0.;
     }
@@ -118,20 +118,20 @@ fn bloom(p: Vec2) -> f32 {
 
 fn rose() -> Vec<Dot> {
     let mut pts = Vec::new();
-    for j in -77..=87 {
-        for i in -60..=58 {
+    for j in -106..=87 {
+        for i in -64..=64 {
             let p = vec2(i as f32 + 0.5 * (j & 1) as f32, j as f32) * 0.012;
             let petals = bloom(p);
             let light = petals == 0.;
             let mut strength = petals;
-            if light && p.y >= -0.06 {
+            if light && p.y >= -0.17 {
                 let y = p.y;
                 let dx = (p.x - stem(y)).abs();
                 if dx < 0.029 - 0.011 * y {
                     strength = (1. - dx * 12.) * ease((1.04 - y) / 0.31);
                 }
-                let left = leaf(p, vec2(stem(0.58), 0.58), vec2(-0.67, 0.045), -0.052, 0.113);
-                let right = leaf(p, vec2(stem(0.76), 0.76), vec2(0.50, 0.31), 0.062, 0.121);
+                let left = leaf(p, vec2(stem(0.58), 0.58), vec2(-0.71, -0.13), -0.055, 0.14);
+                let right = leaf(p, vec2(stem(0.76), 0.76), vec2(0.56, 0.20), 0.065, 0.138);
                 strength = strength.max(left).max(right);
                 for (at, side) in [(0.29, 1.), (0.48, 1.), (0.86, -1.)] {
                     let d = (p.x - stem(at)) * side;
@@ -187,7 +187,7 @@ impl Lettering {
         }
         let rect = Rect::from_center_size(c.to_pos2(), dim);
         self.clear.push((rect.expand(0.012), start));
-        let step = 0.0118;
+        let step = 0.0136;
         let mut y = (rect.top() / step).ceil() * step;
         while y < rect.bottom() {
             let mut x =
@@ -212,99 +212,155 @@ impl Lettering {
     }
 }
 
-fn group_at(n: usize, k: usize) -> Range<usize> {
-    let groups = n.div_ceil(9);
-    let part = ((k + 1) * groups - 1) / n;
-    part * n / groups..(part + 1) * n / groups
+const SPACE: f32 = 0.17;
+
+// Each page has one to three rows. Check the far corners of each row
+// against the usable circle before charging for a smaller type size.
+fn group_at(p: &Painter, line: &Line, font: usize, flower: bool, k: usize) -> [usize; 4] {
+    let radius = if flower { 2.35_f32 } else { 2.62 };
+    let n = line.words.len();
+    let mut widths = vec![0_f32; n + 1];
+    let mut letters = vec![0_usize; n + 1];
+    let mut pages = vec![(0., [0; 4]); n + 1];
+    for end in 1..=n {
+        let word = &line.words[end - 1];
+        widths[end] = widths[end - 1] + ink::advance(p, word, font) + SPACE;
+        letters[end] = letters[end - 1] + word.chars().filter(|c| c.is_alphabetic()).count();
+        let mut best = f32::INFINITY;
+        for start in end.saturating_sub(8)..end {
+            let mut page = [start, end, end, end];
+            let mut quality = f32::NEG_INFINITY;
+            let mut fit = 0.;
+            for rows in 1..=3.min(end - start) {
+                let left = if rows == 1 { end } else { start + 1 };
+                for a in left..=end + 1 - rows {
+                    let mid = if rows == 3 {
+                        a + 1..=end - 1
+                    } else {
+                        end..=end
+                    };
+                    for b in mid {
+                        let bounds = [start, a, b, end];
+                        let mut shortest = f32::INFINITY;
+                        let mut widest = 0_f32;
+                        let mut scale = f32::INFINITY;
+                        for j in 0..rows {
+                            let w = widths[bounds[j + 1]] - widths[bounds[j]] - SPACE;
+                            let h = 1.04 * ((j as f32 - (rows - 1) as f32 * 0.5).abs() + 0.5);
+                            shortest = shortest.min(w);
+                            widest = widest.max(w);
+                            scale = scale.min(radius / (w * 0.5).hypot(h)).min(6.2 / w);
+                        }
+                        let score = scale - 0.075 * (widest - shortest);
+                        if score > quality {
+                            (quality, fit, page) = (score, scale, bounds);
+                        }
+                    }
+                }
+                if fit >= 1. {
+                    break;
+                }
+            }
+            let rows = page.iter().take_while(|&&i| i < end).count();
+            let span = line.word_start(end) - line.word_start(start);
+            let last = line.word_start(end) - line.word_start(end - 1);
+            let cost = pages[start].0
+                + kinetic::break_cost(&line.words, start)
+                + [0., 0.35, 0.43, 0.73][rows]
+                + 5. * (1. - fit).max(0.)
+                + 1.4 * (1.1 - span).max(0.)
+                + 1.6 * (0.35 - last).max(0.)
+                + 0.05 * (letters[end] - letters[start]).saturating_sub(17) as f32
+                + if end == start + 1 { 0.3 } else { 0. };
+            if cost < best {
+                best = cost;
+                pages[end] = (cost, page);
+            }
+        }
+    }
+    let mut page = pages[n].1;
+    while page[0] > k {
+        page = pages[page[0]].1;
+    }
+    page
 }
 
-fn lettering(
-    p: &Painter,
-    line: &Line,
-    range: Range<usize>,
-    prefs: &Prefs,
-    flower: bool,
-) -> Lettering {
-    let width = if flower { 1.34 } else { 1.55 };
-    let size = 0.278 * prefs.scale;
-    let rtl = right_to_left(&line.words[range.clone()]);
-    let parts: Vec<_> = range
-        .map(|i| {
+fn lettering(p: &Painter, line: &Line, page: [usize; 4], prefs: &Prefs, flower: bool) -> Lettering {
+    let mut layout = Lettering::default();
+    let mut rows = Vec::new();
+    let mut marked = false;
+    let mut widest = 0.1_f32;
+    for bounds in page.windows(2).take_while(|b| b[0] < b[1]) {
+        let span = bounds[0]..bounds[1];
+        let mut width = (span.len() - 1) as f32 * SPACE;
+        let mut parts = Vec::new();
+        for i in span.clone() {
             let s = &line.words[i];
             let text = ink::word(p, s, prefs.font);
-            let name = icon(s);
-            let mark = (!name.is_empty())
-                .then(|| ink::symbol(p, name))
-                .filter(|m| m.aspect > 0.);
-            let adv = text.advance.max(text.em.x) + if mark.is_some() { 0.98 } else { 0. };
-            (text, mark, adv, line.word_start(i))
-        })
-        .collect();
-    // Balance whole phrases across up to three rows before the first dot moves.
-    let length = |span: Range<usize>| {
-        parts[span.clone()].iter().map(|x| x.2).sum::<f32>() + (span.len() - 1) as f32 * 0.25
-    };
-    let mut rows = Vec::with_capacity(3);
-    rows.push(0..parts.len());
-    while rows.len() < 3 {
-        let Some((i, span)) = rows
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.len() > 1)
-            .max_by(|(_, a), (_, b)| length((*a).clone()).total_cmp(&length((*b).clone())))
-        else {
-            break;
-        };
-        if length(span.clone()) * size <= width {
-            break;
+            let mut mark = None;
+            if !marked
+                && span.len() == 1
+                && text.advance < 3.6
+                && word_value(line.times[i], 0x38cb11b03dd5def3) > 0.75
+                && !icon(s).is_empty()
+            {
+                let symbol = ink::symbol(p, icon(s));
+                if symbol.aspect > 0. {
+                    width += 1.05;
+                    mark = Some(symbol);
+                    marked = true;
+                }
+            }
+            width += text.advance;
+            parts.push((text, mark, line.word_start(i)));
         }
-        let split = (span.start + 1..span.end)
-            .min_by(|&a, &b| {
-                let cost = |i| length(span.start..i).max(length(i..span.end));
-                cost(a).total_cmp(&cost(b))
-            })
-            .unwrap();
-        let end = span.end;
-        rows[i].end = split;
-        rows.insert(i + 1, split..end);
+        widest = widest.max(width);
+        rows.push((parts, width));
     }
-    let mut layout = Lettering::default();
-    let widest = rows.iter().cloned().map(length).fold(0.1, f32::max);
-    let em = size
-        .min(width / widest)
-        .min(if flower { 0.33 } else { 0.40 });
-    let pitch = em * 1.06;
-    let center = if flower { vec2(0., -0.35) } else { Vec2::ZERO };
+    let rtl = right_to_left(&line.words[page[0]..page[3]]);
+    let em = (0.362 * prefs.scale).min(if flower { 1.57 } else { 1.66 } / widest);
+    let center = if flower {
+        vec2(0., -0.51)
+    } else {
+        vec2(0., -0.15)
+    };
     let count = rows.len();
-    for (row, span) in rows.into_iter().enumerate() {
-        let total = length(span.clone());
-        let y = (row as f32 - (count - 1) as f32 * 0.5) * pitch;
-        let mut x = -total * em * 0.5;
-        for (run, mark, adv, start) in &parts[span] {
-            let mut offset = x;
+    for (row, (parts, width)) in rows.into_iter().enumerate() {
+        let y = (row as f32 - (count - 1) as f32 * 0.5) * em * 1.029;
+        let mut x = -width * em * 0.5;
+        for (run, mark, start) in parts {
             if let Some(mark) = mark {
                 layout.add(
-                    mark,
-                    center + vec2(word_left(x, em * 0.80, 0., rtl) + em * 0.40, y),
-                    em * 0.83 / mark.em.max_elem(),
-                    *start,
+                    &mark,
+                    center + vec2(word_left(x, em * 0.95, 0., rtl) + em * 0.475, y),
+                    em * 1.03 / mark.em.max_elem(),
+                    start,
                     true,
                 );
-                offset += em * 0.98;
+                x += em * 1.05;
             }
             layout.add(
-                run,
+                &run,
                 center
                     + vec2(
-                        word_left(offset, run.advance * em, 0., rtl) + run.offset.x * em,
-                        y,
+                        word_left(x, run.advance * em, 0., rtl) + run.offset.x * em,
+                        y + (run.offset.y + 0.35) * em,
                     ),
                 em,
-                *start,
+                start,
                 false,
             );
-            x += em * (adv + 0.25);
+            x += em * (run.advance + SPACE);
         }
+    }
+    // Thin dense masks evenly so the last word gets its share of the field.
+    let limit = field(flower).len();
+    let needed = layout.dots.len();
+    if needed > limit {
+        for i in 0..limit {
+            layout.dots.swap(i, i * (needed - 1) / (limit - 1));
+        }
+        layout.dots.truncate(limit);
     }
     layout
 }
@@ -360,7 +416,7 @@ fn deposit(mesh: &mut Mesh, c: Pos2, delta: Vec2, diameter: f32, tint: Color32) 
 }
 
 impl Scene<'_> {
-    pub(super) fn magnetic(&self, n: usize, k: usize, accent: Color32) {
+    pub(super) fn magnetic(&self, n: usize, accent: Color32) {
         let Self {
             p,
             r,
@@ -372,8 +428,10 @@ impl Scene<'_> {
             ..
         } = *self;
         let flower = id == 17;
-        let radius = r.height().min(r.width()) * 0.476;
-        let dot_size = (radius * 0.0145).max(1.6 / p.ctx().pixels_per_point());
+        let top = (r.center().y - p.clip_rect().top()).max(0.);
+        let radius =
+            (r.height().min(r.width()) * 0.476).min(top / if flower { 1.30 } else { 1.19 });
+        let dot_size = (radius * 0.0195).max(1.6 / p.ctx().pixels_per_point());
         let cursor = p.ctx().pointer_hover_pos();
         #[cfg(target_os = "macos")]
         let cursor = if p.ctx().viewport_id() == ViewportId::from_hash_of("lyrics") {
@@ -385,11 +443,13 @@ impl Scene<'_> {
         };
         let cursor = cursor.filter(|pt| !sample && !self.capture && r.contains(*pt));
         let line = &player.lines[n];
-        let range = group_at(line.words.len(), k);
-        let first = range.start;
+        let time = time - 0.018;
+        let k = line.progress(time).0;
+        let range = group_at(p, line, prefs.font, flower, k);
+        let first = range[0];
         let age = time - line.word_start(first);
         let current = lettering(p, line, range, prefs, flower);
-        let old = if age < 0.25 && (first > 0 || n > 0 && time - player.lines[n - 1].end < 0.8) {
+        let old = if age < 0.28 && (first > 0 || n > 0 && time - player.lines[n - 1].end < 0.8) {
             let line = if first == 0 {
                 &player.lines[n - 1]
             } else {
@@ -400,7 +460,13 @@ impl Scene<'_> {
             } else {
                 first - 1
             };
-            lettering(p, line, group_at(line.words.len(), j), prefs, flower)
+            lettering(
+                p,
+                line,
+                group_at(p, line, prefs.font, flower, j),
+                prefs,
+                flower,
+            )
         } else {
             Lettering::default()
         };
@@ -419,20 +485,21 @@ impl Scene<'_> {
             let mut bright = source.strength;
             if flower {
                 base.x += sway * (1. - base.y);
-                bright = bright.powf(0.64);
+                bright = if source.light { 0.56 } else { 0.83 } * bright.powf(0.86);
                 bright *= 0.89 + 0.11 * (base.x * 5.1 + base.y * 1.9 + time * 2.4).cos();
             } else {
                 base = rotation * base;
                 let specular = (base.x * (0.7 + across) + base.y * (0.79 - across)).abs()
                     / base.length().max(0.01);
-                bright *= 0.31 + 0.69 * specular.min(1.).powi(4);
+                base.y -= 0.17;
+                bright *= 0.13 + 0.32 * specular.min(1.).powi(4);
             }
             let mut strength = bright;
             for &(bounds, at) in &current.clear {
                 if time >= at {
                     let fade = ease((time - at) / 0.17)
                         * ease(1. - bounds.distance_to_pos(base.to_pos2()) / 0.10);
-                    strength = strength.min(bright * (1. - 0.92 * fade));
+                    strength = strength.min(bright * (1. - 0.81 * fade));
                 }
             }
             let target = current.dots.get(i);
@@ -447,7 +514,7 @@ impl Scene<'_> {
                     mix = weight;
                 }
                 if let Some(dest) = target {
-                    let weight = ease((time - dt - dest.start) / 0.135);
+                    let weight = ease((time - dt - dest.start) / 0.148);
                     pos = lerp(pos..=dest.pos, weight);
                     mix = lerp(mix..=1., weight);
                 }
@@ -474,9 +541,9 @@ impl Scene<'_> {
                 .is_some_and(|t| t.light);
             let tint = |light| if light { prefs.colors[1] } else { accent };
             let col = tint(source.light).lerp_to_gamma(tint(light), mix);
-            let a = lerp((strength * density)..=density.sqrt(), mix);
+            let a = lerp((strength * density)..=0.78 * density.sqrt(), mix);
             let length = delta.length() / dot_size;
-            let size = dot_size * lerp((if flower { 1.10 } else { 0.70 })..=1.03, mix);
+            let size = dot_size * lerp((if flower { 1. } else { 0.76 })..=1.1, mix);
             deposit(
                 &mut mesh,
                 pt,
@@ -492,6 +559,42 @@ impl Scene<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dot_fields_have_room_for_the_end_of_each_phrase() {
+        let ctx = Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            let p = ctx.layer_painter(LayerId::background());
+            for sample in [
+                "BOLD BOLD BOLD",
+                "a red sun we see in the blue sky",
+                "हम चलें दूर कहीं नदियों के पार",
+                "███ ███ ███",
+            ] {
+                let line = Line::demo(0., sample);
+                let last = line.words.len() - 1;
+                for font in 0..FONTS.len() {
+                    for scale in [0.5, 1., 1.5, 1.6] {
+                        let prefs = Prefs {
+                            scale,
+                            font,
+                            ..Prefs::default()
+                        };
+                        for flower in [false, true] {
+                            let page = group_at(&p, &line, font, flower, last);
+                            let letters = lettering(&p, &line, page, &prefs, flower);
+                            assert!(letters.dots.len() <= field(flower).len());
+                            let last = line.word_start(last);
+                            assert!(
+                                letters.dots.iter().any(|t| t.start >= last && !t.light),
+                                "{sample} font {font} scale {scale} rose {flower}"
+                            );
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     #[test]
     fn pointer_repels_particles_only_in_the_live_view() {
         let ctx = Context::default();
@@ -536,26 +639,30 @@ mod tests {
 
     #[test]
     fn phrases_and_dot_fields_cover_every_word() {
-        for n in 1..80 {
-            let mut first = 0;
-            while first < n {
-                let group = group_at(n, first);
-                assert_eq!(group.start, first);
-                assert!((1..=9).contains(&group.len()));
-                for i in group.clone() {
-                    assert_eq!(group_at(n, i), group);
+        let ctx = Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            let p = ctx.layer_painter(LayerId::background());
+            for n in [1, 2, 3, 7, 8, 9, 21, 44] {
+                let line = Line::demo(0., &"into the sunset ".repeat(n));
+                for flower in [false, true] {
+                    let mut first = 0;
+                    while first < line.words.len() {
+                        let page = group_at(&p, &line, 0, flower, first);
+                        assert_eq!(page[0], first);
+                        assert!(page.is_sorted() && (1..=8).contains(&(page[3] - first)));
+                        assert_eq!(group_at(&p, &line, 0, flower, page[3] - 1), page);
+                        first = page[3];
+                    }
+                    assert_eq!(first, line.words.len());
                 }
-                first = group.end;
             }
-            assert_eq!(first, n);
-        }
+        });
         for flower in [false, true] {
             let pts = field(flower);
             assert!(pts.len() > 4500);
-            assert!(
-                pts.iter()
-                    .all(|pt| pt.pos.is_finite() && pt.pos.length() < 1.1 && pt.strength > 0.)
-            );
+            assert!(pts.iter().all(|pt| pt.pos.is_finite()
+                && pt.pos.length() < if flower { 1.32 } else { 1.01 }
+                && pt.strength > 0.));
             assert!(pts.iter().any(|pt| pt.light));
         }
     }

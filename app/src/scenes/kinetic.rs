@@ -70,65 +70,74 @@ fn phrase_width(p: &Painter, words: &[String], font: usize, icons: bool) -> f32 
     w.max(0.1)
 }
 
-// Work backwards so the last one or two words influence the previous cut.
+pub(super) fn break_cost(words: &[String], i: usize) -> f32 {
+    if i == 0 {
+        return 0.;
+    }
+    let before = &words[i - 1];
+    let after = &words[i];
+    let leading = "a an the my your his her our their its i we they he she i'm you're we're i'll i've \
+        to of in on at by for from with into till until like than as and or but if when that's is \
+        are was were be that no not don't can't won't gonna wanna so too very every this these those \
+        el la los las un una de le les des du der die das ein eine y et und que mi tu";
+    let trailing = "it me him them us up down out off away back too is am are was again";
+    let mut cost = 0.;
+    if leading
+        .split_ascii_whitespace()
+        .any(|w| w.eq_ignore_ascii_case(before))
+    {
+        cost += 0.6;
+    }
+    let next = after.trim_matches(|ch: char| ch.is_ascii_punctuation());
+    if trailing
+        .split_ascii_whitespace()
+        .any(|w| w.eq_ignore_ascii_case(next))
+    {
+        cost += 0.25;
+    }
+    if punctuation(before) || before.ends_with(')') || after.starts_with('(') {
+        cost -= 0.45;
+    }
+    cost
+}
+
 fn phrases(p: &Painter, line: &Line, font: usize, slot: bool, capacity: f32) -> Vec<Range<usize>> {
     let n = line.words.len();
-    let mut costs = vec![0_f32; n + 1];
-    let mut stop = vec![0; n];
-    for i in (0..n).rev() {
+    let mut cuts = vec![(0., 0); n + 1];
+    for end in 1..=n {
         let mut best = f32::INFINITY;
-        let mut width = 0.;
-        let mut has_icon = false;
-        for j in i..(i + 3).min(n) {
-            let s = &line.words[j];
-            width += ink::advance(p, s, font) + if j > i { 0.27 } else { 0. };
-            if !icon(s).is_empty() && (!slot || !has_icon) {
-                width += if slot { 1.2 } else { 1. };
-                has_icon = true;
-            }
-            let cut = if j + 1 == n || punctuation(s) {
-                0.
-            } else if matches!(
-                s.to_lowercase().as_str(),
-                "a" | "an"
-                    | "the"
-                    | "to"
-                    | "of"
-                    | "my"
-                    | "your"
-                    | "our"
-                    | "in"
-                    | "on"
-                    | "and"
-                    | "for"
-                    | "is"
-            ) {
-                0.6
-            } else {
-                0.25
-            };
+        for start in end.saturating_sub(3)..end {
+            let count = end - start;
+            let cut = break_cost(&line.words, start);
             let penalty = if slot {
-                [1.3, 0.55, 0.3][j - i] + 5. * (0.74 - capacity / width).max(0.) + 0.6 * cut
+                let words = &line.words[start..end];
+                let width = phrase_width(p, words, font, false)
+                    + if words.iter().any(|w| !icon(w).is_empty()) {
+                        1.2
+                    } else {
+                        0.
+                    };
+                [1.3, 0.55, 0.3][count - 1] + 5. * (0.74 - capacity / width).max(0.) + 0.6 * cut
             } else {
-                [0.9, 0.35, 0.4][j - i] + 4. * (1. - capacity / width).max(0.) + 0.7 * cut
+                // Silk chooses cuts by sung duration, independent of the viewport.
+                let duration = line.word_start(end) - line.word_start(start);
+                0.1 + if count == 1 { 0.7 } else { 0. } + 4. * (0.35 - duration).max(0.) + cut
             };
-            let cost = costs[j + 1] + penalty;
-            if cost < best {
+            let cost = cuts[start].0 + penalty;
+            if cost < best || (!slot && cost == best) {
                 best = cost;
-                stop[i] = j + 1;
-            }
-            if punctuation(s) {
-                break;
+                cuts[end] = (cost, start);
             }
         }
-        costs[i] = best;
     }
     let mut parts = Vec::new();
-    let mut i = 0;
-    while i < n {
-        parts.push(i..stop[i]);
-        i = stop[i];
+    let mut end = n;
+    while end > 0 {
+        let start = cuts[end].1;
+        parts.push(start..end);
+        end = start;
     }
+    parts.reverse();
     parts
 }
 
@@ -144,9 +153,9 @@ impl Scene<'_> {
         } = *self;
         let font = prefs.font;
         let cap = ink::word(p, "H", font).em.y.max(0.5);
-        let em = r.height() * 0.059 / cap * prefs.scale;
+        let em = r.height() * 0.0565 / cap * prefs.scale;
         let pitch = em * cap * 1.74;
-        let width = (r.height() * 1.8).min(r.width() * 0.86);
+        let width = (r.height() * 1.92).min(r.width() * 0.86);
         let mut rows = Vec::new();
         let mut y = 0.;
         let mut cursor = 0.;
@@ -161,43 +170,74 @@ impl Scene<'_> {
         {
             let mut i = 0;
             let mut part = 0;
+            let wrapped: Vec<_> = line
+                .words
+                .iter()
+                .map(|s| {
+                    let text = s.trim_end_matches([',', '，']).to_uppercase();
+                    let adv = ink::advance(p, &text, font);
+                    (text, adv)
+                })
+                .collect();
+            let limit = width / em;
             while i < line.words.len() {
                 let first = i;
-                let mut words = Vec::new();
                 let mut len = 0.;
-                while i < line.words.len() {
-                    let text = line.words[i].to_uppercase();
-                    let adv = ink::advance(p, &text, font);
-                    if i > first && (len + adv + 0.28) * em > width {
+                while i < wrapped.len() {
+                    let adv = wrapped[i].1;
+                    let next = len + if i > first { 0.28 } else { 0. } + adv;
+                    if i > first && next > limit * 0.8 {
                         break;
                     }
-                    if i > first {
-                        len += 0.28;
-                    }
-                    len += adv;
-                    let cut = punctuation(&text);
-                    words.push((text, adv));
+                    len = next;
                     i += 1;
-                    if cut {
+                    if punctuation(&line.words[i - 1]) {
                         break;
                     }
                 }
+                let pause = i < wrapped.len() && punctuation(&line.words[i - 1]);
+                if !pause && i < wrapped.len() && i > first + 2 {
+                    let mut best = f32::INFINITY;
+                    let mut run = 0.;
+                    for (j, (_, adv)) in wrapped[first..i].iter().enumerate() {
+                        run += adv + if j > 0 { 0.28 } else { 0. };
+                        let at = first + j + 1;
+                        let score = (run / limit - 0.33).abs()
+                            + break_cost(&line.words, at)
+                            + if j == 0 { 0.3 } else { 0. };
+                        if score < best {
+                            best = score;
+                            i = at;
+                            len = run;
+                        }
+                    }
+                }
+                let count = i - first;
+                let mode = if pause || part > 0 && !punctuation(&line.words[first - 1]) {
+                    2
+                } else if i < wrapped.len() && len > limit * 0.35 && count > 1 {
+                    3
+                } else if i < wrapped.len() || len > limit * 0.70 {
+                    1
+                } else {
+                    0
+                };
                 let start = line.word_start(first);
                 if start <= time {
-                    let scroll = ease((time - start) / 0.34);
+                    let scroll = ease((time - start) / if part == 0 { 0.48 } else { 0.34 });
                     cursor = lerp(prev..=y, scroll);
                     prev = y;
                     current = rows.len();
                 }
-                rows.push((num, part, first, words, len, y));
+                rows.push((num, mode, first, wrapped[first..i].to_vec(), len, y));
                 part += 1;
                 y += pitch;
             }
-            if part > 1 || num % 2 == 1 {
-                y += pitch * 0.82;
+            if part > 1 {
+                y += pitch;
             }
         }
-        for (row, (num, part, first, words, len, y)) in rows.into_iter().enumerate() {
+        for (row, (num, mode, first, words, len, y)) in rows.into_iter().enumerate() {
             let dy = y - cursor;
             let opacity = ease((0.51 - dy.abs() / r.height()) / 0.15);
             if opacity <= 0. {
@@ -205,7 +245,7 @@ impl Scene<'_> {
             }
             let size = em.min(width / len.max(0.1));
             let spare = (width - size * len).max(0.);
-            let mode = (num * 2 + part * 2 + 1) % 3;
+
             let space = 0.28 * size
                 + if mode == 2 && words.len() > 1 {
                     spare / (words.len() - 1) as f32
@@ -253,6 +293,9 @@ impl Scene<'_> {
                     );
                 }
                 cursor_x += adv * size + space;
+                if mode == 3 && i + 2 == words.len() {
+                    cursor_x += spare * 0.67;
+                }
             }
         }
     }
@@ -260,12 +303,17 @@ impl Scene<'_> {
     pub(super) fn kinetic(&self, n: usize, word: usize, accent: Color32) {
         let slot = self.id == 15;
         let line = &self.player.lines[n];
-        let em = self.r.height() * self.prefs.scale * if slot { 0.21 } else { 0.155 };
+        let em = self.r.height() * self.prefs.scale * if slot { 0.197 } else { 0.157 };
         let capacity = self.r.width() * 0.86 / em;
         let parts = phrases(self.p, line, self.prefs.font, slot, capacity);
+        let word = if slot {
+            line.progress(self.time + 0.058).0
+        } else {
+            word
+        };
         let k = parts.partition_point(|r| r.end <= word);
         let active = &parts[k];
-        let age = self.time - line.word_start(active.start);
+        let age = self.time - line.word_start(active.start) + if slot { 0.058 } else { 0. };
         if !slot || age < 0.42 {
             let previous = if k > 0 {
                 Some((line, parts[k - 1].clone()))
@@ -281,7 +329,18 @@ impl Scene<'_> {
                 if slot {
                     self.reel(prev, range, em, accent, Some(age))
                 } else {
-                    self.smooth_row(prev, range, em, accent, Some(age), 0.)
+                    // Keep both rows legible through the last sustained word.
+                    let fade = if k > 0 && active.end == line.words.len() {
+                        let lead = if n + 1 == self.player.lines.len() {
+                            0.19
+                        } else {
+                            0.39
+                        };
+                        age.min(self.time - line.end + lead)
+                    } else {
+                        age
+                    };
+                    self.smooth_row(prev, range, em, accent, Some(fade), 0.)
                 }
             }
         }
@@ -299,11 +358,12 @@ impl Scene<'_> {
         let font = prefs.font;
         let words = &line.words[range.clone()];
         let rtl = right_to_left(words);
-        let has_icon = words.iter().any(|s| !icon(s).is_empty());
-        let indent = if has_icon { 1.16 } else { 0. };
-        let width = phrase_width(p, words, font, false) + indent;
-        let size = em.min(r.width() * 0.90 / width);
-        let left = r.center().x - size * width * 0.5;
+        let time = time + 0.058;
+        let width = phrase_width(p, words, font, false) + 1.22;
+        let size = em
+            .min(r.width() * 0.9 / width)
+            .min(r.height() * 1.72 / width);
+        let left = r.center().x - (r.height() * 0.766).min(r.width() * 0.45);
         let top = r.center().y;
         let baseline = top + ink::word(p, "H", font).em.y * size * 0.5;
         let chars = words
@@ -311,43 +371,46 @@ impl Scene<'_> {
             .map(|s| s.graphemes(true).count())
             .sum::<usize>()
             .max(1);
-        if has_icon {
-            let mut recent = range
-                .clone()
+        // The symbol is a separate reel, so it can stay put through a text cut.
+        if out.is_none() {
+            let time = self.time;
+            let lines = &self.player.lines;
+            let mut recent = lines[..lines.partition_point(|l| l.start <= time)]
+                .iter()
                 .rev()
-                .filter(|&i| time >= line.word_start(i) && !icon(&line.words[i]).is_empty());
-            if let Some(now) = recent.next() {
-                let shift = ease((time - line.word_start(now)) / 0.19);
+                .take(2)
+                .flat_map(|l| l.words.iter().zip(&l.times).rev())
+                .filter(|(s, at)| {
+                    **at as f32 <= time && s.chars().count() > 2 && !icon(s).is_empty()
+                });
+            if let Some((now, at)) = recent.next() {
+                let entry = spring(time - *at as f32, 0.18, 0.71);
                 let origin = pos2(
-                    word_left(left, size * 0.90, r.center().x, rtl) + size * 0.45,
+                    word_left(left, em * 0.90, r.center().x, rtl) + em * 0.45,
                     top,
                 );
-                let travel = if let Some(age) = out {
-                    ease(age / 0.2)
-                } else {
-                    0.
-                };
-                if shift < 1.
-                    && let Some(prev) = recent.next()
+                let h = 0.9 * em.min(r.width() * 0.11);
+                if entry < 1.
+                    && let Some((prev, _)) = recent.next()
                 {
                     symbol(
                         p,
-                        origin + vec2(0., size * shift),
-                        icon(&line.words[prev]),
-                        0.81 * size,
-                        alpha(prefs.colors[1], 1. - shift),
+                        origin + vec2(0., h * entry),
+                        icon(prev),
+                        h,
+                        alpha(prefs.colors[1], 1. - entry),
                     );
                 }
                 symbol(
                     p,
-                    origin + vec2(0., size * (shift - 1. + travel)),
-                    icon(&line.words[now]),
-                    0.81 * size,
-                    alpha(prefs.colors[1], shift * (1. - travel)),
+                    origin + vec2(0., h * (entry - 1.)),
+                    icon(now),
+                    h,
+                    alpha(prefs.colors[1], entry.min(1.)),
                 );
             }
         }
-        let mut cursor_x = left + indent * size;
+        let mut cursor_x = left + 1.22 * size;
         let mut index = 0;
         for i in range {
             let s = &line.words[i];
@@ -378,15 +441,15 @@ impl Scene<'_> {
             for (j, g) in list.iter().enumerate() {
                 let t = age - step * j as f32;
                 let drop = out.map_or(0., |v| {
-                    ease((v + 0.045 - index as f32 * 0.095 / chars as f32) / 0.19)
+                    ease((v + 0.028 - index as f32 * 0.105 / chars as f32) / 0.113)
                 });
                 index += 1;
                 if t < 0. || drop >= 1. {
                     continue;
                 }
-                let phase = spring(t, 0.34, 0.43);
-                let weight = ease(t / 0.09) * (1. - drop);
-                let blur = (0.16 * (1. - ease(t / 0.15))).max(0.15 * drop);
+                let phase = spring(t, 0.294, 0.39);
+                let weight = ease(t / 0.082) * (1. - drop);
+                let blur = (0.07 * (1. - ease(t / 0.13))).max(0.06 * drop);
                 let c = pos2(
                     x + g.x * size,
                     baseline + size * (g.ink.offset.y + (phase - 1.) * 1.08 + drop * 1.32),
@@ -396,8 +459,16 @@ impl Scene<'_> {
                 } else {
                     accent
                 };
-                g.ink
-                    .draw(p, c, size * g.ink.em.y, alpha(color, weight), blur);
+                g.ink.draw(
+                    p,
+                    c,
+                    size * g.ink.em.y,
+                    alpha(
+                        color.lerp_to_gamma(W, (-((t - 0.4) * 26.).powi(2)).exp() * 0.85),
+                        weight,
+                    ),
+                    blur,
+                );
             }
             cursor_x += size * (advance + 0.27);
         }
@@ -406,64 +477,51 @@ impl Scene<'_> {
     pub(super) fn butter(&self, n: usize, k: usize, accent: Color32) {
         let line = &self.player.lines[n];
         let first = k / 12 * 12;
-        let age = self.time - line.word_start(first);
-        if age < 0.31 && (first > 0 || n > 0) {
-            let prev = if first > 0 {
-                line
-            } else {
-                &self.player.lines[n - 1]
-            };
-            let end = if first > 0 { first } else { prev.words.len() };
-            if self.time - prev.end < 0.8 {
-                self.butter_rows(prev, (end - 1) / 12 * 12..end, accent, Some(age));
-            }
-        }
-        self.butter_rows(
-            line,
-            first..(first + 12).min(line.words.len()),
-            accent,
-            None,
-        );
+        let end = (first + 12).min(line.words.len());
+        let next = if end < line.words.len() {
+            Some(line.word_start(end))
+        } else {
+            self.player.lines.get(n + 1).map(|next| next.start)
+        };
+        // Dissolve before the new line so two phrases never share the same baseline.
+        let exit = next
+            .filter(|at| *at - self.time < 0.18)
+            .map(|at| (self.time - at + 0.18) * 1.55);
+        self.butter_rows(line, first..end, accent, exit);
     }
 
     fn butter_rows(&self, line: &Line, part: Range<usize>, accent: Color32, exit: Option<f32>) {
         let h = self.r.height();
-        let width = self.r.width() * 0.92;
+        let width = self.r.width() * 0.80;
         let advances: Vec<_> = part
             .clone()
             .map(|i| phrase_width(self.p, &line.words[i..=i], self.prefs.font, true))
             .collect();
-        let em = h * 0.155 * self.prefs.scale;
-        let total = advances.iter().sum::<f32>() + part.len().saturating_sub(1) as f32 * 0.27;
-        let count = ((total * em / width).ceil() as usize)
-            .clamp(1, 3)
-            .min(part.len());
+        let em = h * 0.174 * self.prefs.scale;
         let mut rows = Vec::new();
         let mut i = 0;
-        let mut remain = total;
         let mut longest = 0_f32;
-        for row in 0..count {
-            let target = remain / (count - row) as f32;
+        while i < part.len() {
             let first = i;
             let mut w = advances[i];
             i += 1;
-            while i < part.len() - (count - row - 1) {
+            while i < part.len() {
                 let next = w + 0.27 + advances[i];
-                if row + 1 < count && (next - target).abs() > (w - target).abs() {
+                if rows.len() < 2 && next * em > width {
                     break;
                 }
                 w = next;
                 i += 1;
             }
-            rows.push((part.start + first)..(part.start + i));
+            rows.push(part.start + first..part.start + i);
             longest = longest.max(w);
-            remain -= w + 0.27;
         }
+        let count = rows.len();
         let size = em
             .min(width / longest)
             .min(h * 0.86 / (count as f32 * 1.25));
         for (j, range) in rows.into_iter().enumerate() {
-            let y = (j as f32 - 0.5 * (count - 1) as f32) * size * 1.23;
+            let y = (j as f32 - 0.5 * (count - 1) as f32) * size * 1.05;
             self.smooth_row(line, range, size, accent, exit, y);
         }
     }
@@ -488,33 +546,60 @@ impl Scene<'_> {
         let age = out.unwrap_or(time - line.word_start(range.start));
         let shift = ease(age / if silk { 0.21 } else { 0.3 });
         let (y, opacity, soften) = match (silk, out.is_some()) {
-            (true, true) => (
-                size * (0.39 - shift * 1.13),
-                1. - 0.62 * shift,
-                0.115 * shift,
-            ),
-            (true, false) => (size * (0.39 + (1. - shift) * 0.52), 1., 0.),
+            (true, true) => {
+                let fade = ease((age - 0.275) / 0.23);
+                (-size * (0.92 + fade * 0.32), 1. - fade, 0.14 * fade)
+            }
+            (true, false) => {
+                let lift = if range.end == line.words.len() {
+                    if self
+                        .player
+                        .lines
+                        .last()
+                        .is_some_and(|last| std::ptr::eq(last, line))
+                    {
+                        0.
+                    } else {
+                        ease((time - line.end) / 0.23)
+                    }
+                } else {
+                    ease((time - line.word_start(range.end) + 0.16) / 0.14)
+                };
+                (size * (0.1 - 1.02 * lift), 1., 0.)
+            }
             (false, true) => (dy - size * 0.55 * shift, 1. - shift, shift * 0.19),
             (false, false) => (dy, 1., 0.),
         };
         let center = r.center() + vec2(0., y);
-        let angle = (self.clock() * 0.9).sin() as f32 * if silk { 0.011 } else { 0.016 };
+        let angle = (self.clock() * 0.9).sin() as f32 * if silk { 0.022 } else { 0.004 };
         let rotate = emath::Rot2::from_angle(angle);
         let baseline = ink::word(p, "H", font).em.y * 0.5;
-        let mut cursor_x = -width * 0.5;
+        let shown = if silk {
+            width
+        } else {
+            range
+                .clone()
+                .map(|i| {
+                    let len = phrase_width(p, &line.words[i..=i], font, true)
+                        + if i > range.start { 0.27 } else { 0. };
+                    len * ease((time - line.word_start(i) + 0.08) / 0.19)
+                })
+                .sum()
+        };
+        let mut cursor_x = -shown * 0.5;
         let active = line.progress(time).0;
         for i in range {
-            let t = time - line.word_start(i);
+            let t = time - line.word_start(i) - if silk { 0.04 } else { 0. };
             if t < 0. {
                 break;
             }
             let s = &line.words[i];
             let mut weight = opacity;
-            if silk && i < active && out.is_none() {
-                weight *= 0.75;
+            if silk && i < active {
+                weight *= 0.85;
             }
             if let Some(icon) = mark(p, s) {
-                let entry = spring(t, 0.3, 0.64);
+                let entry = spring(t + 0.035, 0.26, 0.68);
                 let c = center
                     + rotate
                         * vec2(
@@ -522,13 +607,13 @@ impl Scene<'_> {
                             (1. - entry) * 0.4,
                         )
                         * size;
-                let h = 0.82 * size / icon.aspect.max(1.);
+                let h = 0.94 * size / (icon.aspect * 0.83).max(1.);
                 icon.draw_rotated(
                     p,
                     c,
                     h * (0.65 + 0.35 * entry),
-                    alpha(prefs.colors[1], weight * ease(t / 0.13)),
-                    soften.max(0.15 * (1. - ease(t / 0.18))),
+                    alpha(prefs.colors[1], weight * ease((t + 0.04) / 0.13)),
+                    soften.max(0.15 * (1. - ease((t + 0.03) / 0.16))),
                     angle + (1. - entry) * 0.22,
                 );
                 cursor_x += 1.;
@@ -539,11 +624,11 @@ impl Scene<'_> {
             let duration = line.word_start(i + 1) - line.word_start(i);
             let step = (duration * 0.55 / list.len().max(1) as f32)
                 .clamp(0.006, if silk { 0.045 } else { 0.036 });
-            let boxed = !silk && word_value(line.times[i], 0xb23ddbf35ec6d82d) < 0.14;
-            if boxed {
-                let reveal = ease(t / 0.17);
+            let boxed = !silk && word_value(line.times[i], 0x38cb11b03dd5def3) > 0.975;
+            let wipe = if boxed && t > duration {
+                let reveal = ease((t - duration) / 0.28);
                 let run = ink::word(p, s, font);
-                let sz = vec2((advance + 0.14) * reveal, run.em.y.max(0.72) + 0.14);
+                let sz = vec2((advance + 0.14) * reveal, run.em.y.max(0.72) + 0.44);
                 let c = center
                     + rotate
                         * vec2(
@@ -553,41 +638,46 @@ impl Scene<'_> {
                         * size;
                 let rect = Rect::from_center_size(c, sz * size);
                 let mut mesh = Mesh::default();
-                mesh.add_colored_rect(rect, alpha(prefs.colors[1], weight * reveal));
+                mesh.add_colored_rect(rect, alpha(accent, weight * reveal));
                 mesh.rotate(rotate, c);
                 p.add(mesh);
-            }
+                Some(p.with_clip_rect(rect.intersect(p.clip_rect())))
+            } else {
+                None
+            };
             for (j, g) in list.iter().enumerate() {
                 let age = t - step * j as f32;
                 if age <= 0. {
                     continue;
                 }
-                let enter = ease(age / if silk { 0.23 } else { 0.15 });
+                let enter = ease(age / if silk { 0.275 } else { 0.136 });
                 let spring = spring(age, 0.32, if silk { 0.82 } else { 0.56 });
-                let lift = (1. - spring) * if silk { 0.13 } else { 0.42 };
+                let lift = (1. - spring) * if silk { 0.13 } else { 0.68 };
                 let pos = vec2(x + g.x, baseline + g.ink.offset.y + lift);
                 let c = center + rotate * pos * size;
-                let color = if boxed {
-                    contrast(prefs.colors[1])
-                } else {
-                    accent
-                };
-                let shine = if !silk && !boxed {
-                    0.32 * (-((age - 0.15) * 15.).powi(2)).exp()
+                let shine = if silk {
+                    0.55 * (-((age - 0.52) * 24.).powi(2)).exp()
+                } else if !boxed {
+                    0.22 * (-((age - 0.24) * 19.).powi(2)).exp()
                 } else {
                     0.
                 };
-                let color = alpha(color.lerp_to_gamma(W, shine), weight * ease(age / 0.10));
+                let opacity = weight * ease(age / 0.10);
                 let blur = soften.max((1. - enter) * 0.19);
                 let turn = angle + (1. - spring) * if silk { 0.028 } else { -0.065 };
+                let h = size * g.ink.em.y * (0.94 + spring * 0.06);
                 g.ink.draw_rotated(
                     p,
                     c,
-                    size * g.ink.em.y * (0.94 + spring * 0.06),
-                    color,
+                    h,
+                    alpha(accent.lerp_to_gamma(W, shine), opacity),
                     blur,
                     turn,
                 );
+                if let Some(mask) = &wipe {
+                    g.ink
+                        .draw_rotated(mask, c, h, alpha(contrast(accent), opacity), blur, turn);
+                }
             }
             cursor_x += advance + 0.27;
         }
@@ -610,6 +700,20 @@ mod tests {
             }
             let short = Line::demo(0., "one two three");
             assert_eq!(phrases(&p, &short, 0, true, 20.), vec![0..3]);
+            let mut quick = Line::demo(0., "red blue green white gold");
+            for (times, cut) in [
+                (vec![0., 0.08, 0.16, 0.48, 1.], 3),
+                (vec![0., 0.08, 0.39, 1.35, 1.40], 2),
+            ] {
+                quick.times = times;
+                for width in [0.01, 20.] {
+                    assert_eq!(phrases(&p, &quick, 0, false, width), vec![0..cut, cut..5]);
+                }
+            }
+            let cadence = Line::demo(0., "sing out, let the light");
+            for slot in [false, true] {
+                assert_eq!(phrases(&p, &cadence, 0, slot, 20.), vec![0..2, 2..5]);
+            }
             for words in [
                 "one",
                 "two three",

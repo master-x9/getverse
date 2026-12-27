@@ -232,13 +232,20 @@ fn typeset(p: &Painter, row: &Row<'_>, time: f32) -> (Vec<Glyph>, f32) {
                 if j <= skip || j > skip + 36 {
                     continue;
                 }
+                let separator = matches!(g, "." | "(");
                 let ink = (!g.trim().is_empty()).then(|| ink::word(p, g, 7));
                 let advance = ink.as_ref().map_or(0.602, |v| v.advance.max(0.2));
                 glyphs.push(Glyph {
                     ink,
                     x,
                     after: x + advance,
-                    at: start + span * j as f32 / count as f32,
+                    at: start
+                        + span
+                            * if separator {
+                                0.83
+                            } else {
+                                j as f32 / count as f32
+                            },
                     tint: color,
                 });
                 x += advance;
@@ -288,8 +295,8 @@ impl Scene<'_> {
             + 4. * sign * slide)
             .to_radians();
         let rotation = emath::Rot2::from_angle(angle);
-        let base = (h * 0.115 * self.prefs.scale).min(h * 0.17);
-        let pitch = base * 1.53;
+        let base = (h * 0.12 * self.prefs.scale).min(h * 0.17);
+        let pitch = base * 1.50;
         let pop = 1. + 0.1 * (-age / 0.32).exp();
         for (depth, row) in rows.iter().enumerate().rev() {
             let (glyphs, width) = typeset(self.p, row, self.time);
@@ -310,14 +317,14 @@ impl Scene<'_> {
                 && row.last
                 && end_age > 0.
                 && word_value(seed, 0x21351d084e062cf7) < 0.22;
-            let caption_width = if caption { 3.4 } else { 0. };
-            let total = width + 0.68 + icon_width + caption_width;
+            let total = width + 0.68 + icon_width;
             let em = (base * [1., 0.8, 0.64][depth]).min(w * 0.8 / total) * pop;
-            let y = ((rows.len() - 1) as f32 * 0.5 - depth as f32) * pitch * pop;
+            let y = ((rows.len() - 1) as f32 * 0.5 - depth as f32) * pitch * pop
+                - if caption { 0.55 * em } else { 0. };
             let left = if before { icon_width } else { 0. };
             let origin = center + rotation * vec2((-0.5 * total + left) * em, y);
             let point = |v| origin + rotation * (v * em);
-            let blur = h * (0.11 * slide + [0., 0.0065, 0.0155][depth]);
+            let blur = h * (0.11 * slide + [0., 0.0075, 0.0185][depth]);
             if let Some(name) = mark {
                 let icon = ink::symbol(self.p, name);
                 let pos = point(vec2(if before { -0.75 } else { width + 1.43 }, 0.));
@@ -328,7 +335,7 @@ impl Scene<'_> {
                 let hour = 1 + (word_value(seed, 0x9d46c996fb638f4d) * 4.) as u32;
                 let minute = (word_value(seed, 0x19587625a8c0f1a3) * 60.) as u32;
                 let status = ink::word(self.p, &format!("seen {hour}:{minute:02} am"), 7);
-                let center = point(vec2(total - left - 1.55, 0.));
+                let center = point(vec2(total * 0.5 - left, 1.22));
                 status.draw_rotated(
                     self.p,
                     center,
@@ -338,13 +345,13 @@ impl Scene<'_> {
                     angle,
                 );
             }
-            let mut cursor = 0.;
+            let mut cursor = 0_f32;
             for g in glyphs {
                 let elapsed = self.time - g.at;
                 if depth == 0 && elapsed < 0. {
                     continue;
                 }
-                cursor = g.after;
+                cursor = cursor.max(g.after);
                 let Some(ink) = g.ink else { continue };
                 let bloom = if depth == 0 {
                     (-elapsed / 0.1).exp()
@@ -454,7 +461,12 @@ impl Scene<'_> {
             let aspect = font.aspect + pad;
             let spring = 1. + 0.3 * (-age / 0.1).exp();
             let max_width = self.r.width() * if i == 0 { 0.82 } else { 0.37 };
-            let h = (label.size * spring)
+            let scale = if self.id == 8 || label.size < self.r.height() * 0.04 {
+                font.em.y.clamp(0.52, 1.)
+            } else {
+                1.
+            };
+            let h = (label.size * scale * spring)
                 .min(max_width / aspect)
                 .min(self.r.height() * 0.23);
             let size = vec2(aspect * h, h);
@@ -580,7 +592,7 @@ impl Scene<'_> {
             let age = t - word.start as f32;
             let progress = word.progress(t);
             let fraction = (1. - fade) * cubic_out(progress);
-            let recent = t < word.end + 0.2;
+            let recent = t < word.end + 0.15;
             let opacity = if recent { 1. } else { 0.38 };
             let mid = (word.start as f32 + word.end) * 0.5;
             let from = trunk(((mid - line.word_start(0)) / duration).clamp(0.04, 0.96));
@@ -601,7 +613,7 @@ impl Scene<'_> {
                 curve,
                 Stroke::new(1.6 * u, alpha(accent, 0.7 * opacity)),
             ));
-            if fraction <= 0.95 && !(progress >= 1. && fade < 0.5) {
+            if fraction <= 0.91 && !(progress >= 1. && fade < 0.5) {
                 continue;
             }
             let dot = alpha(if recent { base } else { accent }, opacity * (1. - fade));
@@ -644,7 +656,7 @@ fn star_positions(area: Rect, scale: f32, seed: f64) -> [Pos2; 14] {
     let mut size = area.size() * (0.72 / scale.max(1.));
     size.x = size.x.min(3.4 * h);
     let rect = Rect::from_center_size(area.center(), size);
-    let inner = rect.shrink((4. * unit(area)).min(0.2 * size.min_elem()));
+    let inner = rect.shrink(4_f32.min(0.2 * size.min_elem()));
     let hash = |i: u64| word_value(seed, HASH_STEP.wrapping_mul(i));
     let mut angle = hash(3) * TAU;
     let mut points = [Pos2::ZERO; 14];
@@ -758,7 +770,7 @@ impl Scene<'_> {
             let at = points[i];
             let age = self.time - word.start as f32;
             let progress = cubic_out(word.progress(self.time));
-            let recent = self.time < word.end + 0.2;
+            let recent = self.time < word.end + 0.15;
             let held = word.duration() >= mean * 1.6;
             let intensity = (if recent { 1. } else { 0.55 }) * pulse;
             if i > 0 {
@@ -903,87 +915,89 @@ fn spider(p: &Painter, center: Pos2, span: f32, angle: f32, fraction: f32, accen
     let body = (fraction / 0.08).min(1.);
     let rotation = emath::Rot2::from_angle(angle);
     let at = |x, y| center + rotation * vec2(x, y) * span;
-    let outline = Stroke::new(0.007 * span, alpha(Color32::BLACK, 0.85));
+    let outline = Stroke::new(0.009 * span, alpha(Color32::BLACK, 0.89));
     let fill = alpha(accent, 0.95);
-    // Each leg starts a tenth of the way through the page after the previous
-    // leg. Its upper section completes before the hooked tip extends.
+    // Each leg has a narrow base, a sharp elbow and a curved, tapering tip.
     let legs = [
         [
-            (0.07, -0.02),
-            (0.20, -0.12),
-            (0.305, -0.34),
-            (0.23, -0.48),
-            (0.165, -0.53),
+            (0.04, -0.24),
+            (0.32, -0.31),
+            (0.46, -0.26),
+            (0.50, -0.55),
+            (0.30, -0.72),
         ],
         [
-            (0.07, 0.0),
-            (0.29, -0.055),
-            (0.47, -0.245),
-            (0.45, -0.36),
-            (0.40, -0.425),
+            (0.045, -0.17),
+            (0.35, -0.22),
+            (0.54, -0.27),
+            (0.60, -0.49),
+            (0.46, -0.65),
         ],
         [
-            (0.07, 0.025),
-            (0.31, 0.035),
-            (0.49, 0.165),
-            (0.45, 0.32),
-            (0.37, 0.40),
+            (0.052, -0.12),
+            (0.29, -0.05),
+            (0.55, 0.09),
+            (0.55, 0.4),
+            (0.53, 0.57),
         ],
         [
-            (0.06, 0.05),
-            (0.21, 0.115),
-            (0.325, 0.345),
-            (0.27, 0.49),
-            (0.21, 0.54),
+            (0.048, -0.08),
+            (0.24, 0.03),
+            (0.38, 0.22),
+            (0.38, 0.51),
+            (0.34, 0.66),
         ],
     ];
     for (i, leg) in legs.iter().enumerate() {
-        for (side, sign) in [1., -1.].into_iter().enumerate() {
+        for (side, sign) in [-1., 1.].into_iter().enumerate() {
             let start = 0.08 + (2 * i + side) as f32 * 0.1;
             let growth = cubic_out((fraction - start) / 0.2);
-            let points: [_; 5] = std::array::from_fn(|j| {
-                let (x, y) = leg[j];
-                (
-                    at(sign * x, y),
-                    span * [0.029, 0.025, 0.018, 0.010, 0.001][j],
-                )
+            if growth <= 0. {
+                continue;
+            }
+            let points: [_; 21] = std::array::from_fn(|j| {
+                let joint = if j <= 10 { 0 } else { 2 };
+                let t = (j - joint * 5) as f32 * 0.1;
+                let v = |k: usize| vec2(leg[k].0, leg[k].1);
+                let q = v(joint) * (1. - t).powi(2)
+                    + v(joint + 1) * (2. * t * (1. - t))
+                    + v(joint + 2) * (t * t);
+                let width = if joint == 0 {
+                    0.022 - 0.012 * (PI * t).sin()
+                } else {
+                    0.032 * (1. - t) + 0.003
+                };
+                (at(sign * q.x, q.y), span * width)
             });
-            let upper = (growth / 0.45).min(1.);
-            let lower = ((growth - 0.45) / 0.55).max(0.);
-            ribbon(p, &points, 0.5 * (upper + lower), fill, outline);
+            ribbon(p, &points, growth, fill, outline);
         }
     }
     for sign in [-1., 1.] {
-        let fang = [
-            (at(0.033 * sign, 0.095), span * 0.022),
-            (at(0.064 * sign, 0.15), span * 0.015),
-            (at(0.037 * sign, 0.188), span * 0.001),
-        ];
-        ribbon(p, &fang, (fraction - 0.05) / 0.08, fill, outline);
+        for (x, y) in [(0.046, -0.38), (0.1, -0.365)] {
+            let fang = [
+                (at(0.044 * sign, -0.24), span * 0.018),
+                (at(x * sign, y), span * 0.003),
+            ];
+            ribbon(p, &fang, (fraction - 0.05) / 0.08, fill, outline);
+        }
     }
     let size = 0.7 + 0.3 * body;
     let torso = [
-        (0., -0.256),
-        (0.06, -0.221),
-        (0.105, -0.164),
-        (0.094, -0.084),
-        (0.06, -0.015),
-        (0.04, 0.015),
-        (-0.04, 0.015),
-        (-0.06, -0.015),
-        (-0.094, -0.084),
-        (-0.105, -0.164),
-        (-0.06, -0.221),
+        (0., -0.25),
+        (0.094, -0.175),
+        (0.086, -0.02),
+        (0., 0.236),
+        (-0.084, -0.02),
+        (-0.094, -0.175),
     ];
     let head = [
-        (-0.055, -0.038),
-        (0.055, -0.038),
-        (0.088, 0.011),
-        (0.078, 0.082),
-        (0.042, 0.132),
-        (-0.042, 0.132),
-        (-0.078, 0.082),
-        (-0.088, 0.011),
+        (-0.085, -0.278),
+        (0., -0.298),
+        (0.085, -0.278),
+        (0.13, -0.205),
+        (0.088, -0.164),
+        (-0.088, -0.164),
+        (-0.13, -0.205),
     ];
     for path in [&torso[..], &head[..]] {
         let points = path.iter().map(|&(x, y)| at(x * size, y * size)).collect();
@@ -1019,9 +1033,9 @@ impl Scene<'_> {
             if progress <= 0. {
                 continue;
             }
-            let recent = self.time < word.end + 0.2;
+            let recent = self.time < word.end + 0.15;
             let current = word.start as f32 >= line_start;
-            let opacity: f32 = (if recent { 1. } else { 0.5 }) * if current { 1. } else { 0.26 };
+            let opacity: f32 = (if recent { 1. } else { 0.50 }) * if current { 1. } else { 0.19 };
             let factor = 1. - 0.21 * kick(age);
             let offset = pt.offset * factor;
             let at = center + offset;
@@ -1036,7 +1050,7 @@ impl Scene<'_> {
                 p,
                 &spoke,
                 progress,
-                alpha(accent, 0.85 * opacity.min(0.3)),
+                alpha(accent, 1.8 * opacity.min(0.36)),
                 Stroke::NONE,
             );
             for other in &points[..i] {
@@ -1055,7 +1069,7 @@ impl Scene<'_> {
                     p,
                     &arc,
                     progress,
-                    alpha(accent, 0.7 * opacity.min(0.3)),
+                    alpha(accent, 1.42 * opacity.min(0.4)),
                     Stroke::NONE,
                 );
             }
@@ -1132,6 +1146,22 @@ mod tests {
         };
         assert!(word.label(0.8, 0.63).graphemes(true).count() <= 30);
         assert_eq!(identifier("👨‍👩‍👧"), "👨‍👩‍👧");
+    }
+
+    #[test]
+    fn constellation_keeps_a_four_point_margin_in_the_gallery() {
+        let stage = Rect::from_center_size(Pos2::ZERO, vec2(790.6, 270.3));
+        for (seed, index, expected) in [
+            (10.604945054945052, 9, vec2(247., 46.)),
+            (13.77727272727273, 3, vec2(72., 84.)),
+        ] {
+            let path = star_positions(stage, 1., seed);
+            assert!(
+                (path[index] - expected.to_pos2()).length() < 9.,
+                "{:?}",
+                path[index]
+            );
+        }
     }
 
     #[test]

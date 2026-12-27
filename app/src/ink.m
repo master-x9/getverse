@@ -11,7 +11,7 @@ static NSFont *face(size_t style, CGFloat em) {
         NSFontDescriptor *descriptor = [base.fontDescriptor fontDescriptorWithDesign:design];
         return descriptor ? [NSFont fontWithDescriptor:descriptor size:em] ?: base : base;
     }
-    if (style == 7) return [NSFont monospacedSystemFontOfSize:em weight:weight];
+    if (style == 7) return [NSFont monospacedSystemFontOfSize:em weight:regular ? NSFontWeightRegular : NSFontWeightBold];
     if (style < 3 || style > 6) return base;
     NSString *names[][2] = {
         {@"HelveticaNeue-Bold", @"HelveticaNeue"},
