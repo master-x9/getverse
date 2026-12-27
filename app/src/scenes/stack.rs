@@ -67,7 +67,7 @@ impl Scene<'_> {
         let duration = |i| (line.word_start(i + 1) - line.word_start(i)).max(0.01);
         let mean = (start..end).map(duration).sum::<f32>() / (end - start) as f32;
         let cap = ink::word(self.p, "H", self.prefs.font).em.y.max(0.5);
-        let base = h * (if lens { 0.147 } else { 0.075 }) / (0.56 * cap) * self.prefs.scale;
+        let base = h * (if lens { 0.147 / 0.46 } else { 0.075 / 0.56 }) / cap * self.prefs.scale;
         let mut rows = Vec::with_capacity(end - start);
         let mut height = 0.;
         let mut widest = 0_f32;
@@ -95,8 +95,11 @@ impl Scene<'_> {
             };
             let degrees = [4.5, 2.5, 3., 2.5][id] * (2. * word_value(t, 0x3b69f3fbca42480f) - 1.);
             let angle = degrees.to_radians();
-            let width = text.advance.max(text.em.x) + if mark.is_some() { 0.98 } else { 0. };
-            let size = (base * factor).min(w * width_limit / width.max(0.1));
+            let word_width = text.advance.max(text.em.x).max(0.1);
+            let width = word_width + if mark.is_some() { 0.84 } else { 0. };
+            let size = (base * factor)
+                .min(w * width_limit * if lens { 1.25 } else { 1. } / word_width)
+                .min(w * 0.78 / width);
             let width = width * size;
             widest = widest.max(width);
             // Pad the real glyph path, which includes marks outside the Latin cap height.
@@ -115,7 +118,7 @@ impl Scene<'_> {
             });
             height += pitch;
         }
-        let fit = (h * if lens { 1.02 } else { 0.95 } / height.max(1.)).min(1.);
+        let fit = (h * if lens { 1.09 } else { 0.95 } / height.max(1.)).min(1.);
         for row in &mut rows {
             let offset = word_value(line.times[row.index], 0xb77ba08a779faa65);
             row.pos.x = match id {
@@ -164,8 +167,7 @@ impl Scene<'_> {
         };
         let project = wall(id, if self.sample { 0. } else { self.clock() }, r.size());
         let paper = prefs.colors[1];
-        let luma = paper.r() as f32 * 0.299 + paper.g() as f32 * 0.587 + paper.b() as f32 * 0.114;
-        let dark = if luma > 255. * 0.55 { BG } else { W };
+        let dark = contrast(paper);
         for (departing, source, list) in [(true, old_line, &old), (false, line, &rows)] {
             for row in list {
                 let i = row.index;
@@ -202,13 +204,13 @@ impl Scene<'_> {
                 let origin = if row.mark.is_none() {
                     0.
                 } else {
-                    -dir * size * 0.49
+                    -dir * size * 0.42
                 };
                 let warp = |d: Vec2| {
                     let v = pos + rotation * (d + vec2(origin, 0.));
                     r.center()
                         + if lens {
-                            fisheye(v, r.size())
+                            fisheye(v, r.size() * vec2(1., 1.14))
                         } else {
                             project(v)
                         }
@@ -237,23 +239,19 @@ impl Scene<'_> {
                 }
                 let color = if row.boxed {
                     dark
-                } else if active {
-                    accent
-                } else {
+                } else if active && id == 0 {
                     prefs.colors[2]
+                } else {
+                    accent
                 };
                 surface(p, Some(row.text.id()), text_size, alpha(color, fade), warp);
                 if let Some(mark) = &row.mark {
                     let wiggle = emath::Rot2::from_angle(-0.245 * (1. - bounce(time - t as f32)));
-                    let d = vec2(dir * (text_size.x * 0.5 + size * 0.58), 0.);
-                    let shape = vec2(mark.aspect, 1.) * (size * 0.8 / mark.aspect.max(1.));
-                    surface(
-                        p,
-                        Some(mark.id()),
-                        shape,
-                        alpha(paper, fade * if active { 1. } else { 0.75 }),
-                        |v| warp(d + wiggle * v),
-                    );
+                    let d = vec2(dir * (text_size.x * 0.5 + size * 0.51), 0.);
+                    let shape = vec2(mark.aspect, 1.) * (size * 0.66 / mark.aspect.max(1.));
+                    surface(p, Some(mark.id()), shape, alpha(paper, fade), |v| {
+                        warp(d + wiggle * v)
+                    });
                 }
             }
         }

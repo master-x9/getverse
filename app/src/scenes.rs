@@ -80,43 +80,72 @@ fn symbol(p: &Painter, center: Pos2, name: &str, size: f32, color: Color32) {
     mark.draw(p, center, size / mark.aspect.max(1.), color, 0.);
 }
 
+fn contrast(paper: Color32) -> Color32 {
+    let luma = paper.r() as f32 * 0.299 + paper.g() as f32 * 0.587 + paper.b() as f32 * 0.114;
+    if luma > 255. * 0.55 { BG } else { W }
+}
+
+#[test]
+fn highlight_and_symbol_selection() {
+    assert_eq!(contrast(unpack(0xffa380)), BG);
+    assert_eq!(contrast(unpack(0xb74761)), W);
+    assert_eq!(icon("…wait!"), "hourglass");
+    assert_eq!(icon("minute"), "clock.fill");
+    assert_eq!(icon("पानी।"), "drop.fill");
+    assert_eq!(icon("you"), "");
+}
+
 fn icon(word: &str) -> &'static str {
+    // Strip punctuation by grapheme so trailing vowel signs remain attached.
     let word = word
-        .trim_matches(|c: char| !c.is_alphanumeric())
+        .unicode_words()
+        .next()
+        .unwrap_or_default()
         .to_lowercase();
     match word.as_str() {
-        "i" | "me" | "you" | "your" | "myself" | "yourself" | "alone" => "person.fill",
-        "we" | "us" | "together" | "friends" | "people" => "person.2.fill",
+        "alone" => "person.fill",
+        "together" | "friends" | "people" => "person.2.fill",
         "love" | "loved" | "lover" | "heart" | "hearts" | "kiss" | "दिल" | "प्यार" => {
             "heart.fill"
         }
         "broken" | "heartbreak" => "heart.slash.fill",
-        "name" | "write" | "writing" | "written" => "signature",
-        "lucky" | "again" | "repeat" => "clock.arrow.circlepath",
-        "gold" | "golden" | "stars" | "star" | "तारे" => "star.fill",
-        "light" | "lights" | "shine" | "shining" | "magic" | "bright" => "sparkles",
-        "minute" | "minutes" | "wait" | "time" | "clock" | "hour" | "hours" => "clock.fill",
+        "pencil" | "write" | "writing" | "written" => "pencil",
+        "stars" | "तारे" | "shine" | "shining" | "glow" | "spark" | "galaxy" | "universe"
+        | "soul" | "heaven" | "spirit" | "bright" => "sparkles",
+        "gold" | "golden" | "star" => "star.fill",
+        "magic" => "wand.and.stars",
+        "wait" | "waiting" | "इंतज़ार" => "hourglass",
+        "forever" | "infinity" => "infinity",
+        "minute" | "minutes" | "time" | "clock" | "hour" | "hours" | "समय" => "clock.fill",
         "slow" | "slows" | "slowly" => "tortoise.fill",
         "fast" | "faster" => "hare.fill",
         "down" | "fall" | "falling" => "arrow.down.circle.fill",
         "up" | "rise" | "rising" => "arrow.up.circle.fill",
-        "away" | "go" | "gone" | "leave" | "follow" => "arrow.right.circle.fill",
+        "away" | "go" | "follow" => "arrow.right.circle.fill",
         "back" | "return" => "arrow.left.circle.fill",
         "road" | "street" | "way" => "road.lanes",
-        "night" | "tonight" | "moon" | "evening" | "चाँद" | "रात" => "moon.fill",
+        "night" | "midnight" | "space" | "रात" => "moon.stars.fill",
+        "tonight" | "moon" | "evening" | "dark" | "चाँद" => "moon.fill",
         "sky" | "skies" | "आसमान" => "cloud.sun.fill",
-        "sun" | "sunshine" | "day" | "sunny" | "सूरज" => "sun.max.fill",
+        "sun" | "sunshine" | "day" | "sunny" | "light" | "lights" | "summer" | "सूरज" => {
+            "sun.max.fill"
+        }
         "dawn" | "morning" => "sunrise.fill",
         "dusk" | "sunset" => "sunset.fill",
         "rain" | "raining" | "बारिश" => "cloud.rain.fill",
         "cloud" | "clouds" => "cloud.fill",
         "thunder" | "storm" => "cloud.bolt.rain.fill",
-        "wind" | "air" | "breeze" => "wind",
+        "wind" | "air" | "breeze" | "breath" | "breathe" | "gone" => "wind",
+        "hello" | "goodbye" | "leave" => "hand.wave.fill",
+        "rainbow" => "rainbow",
+        "mist" | "fog" => "cloud.fog.fill",
         "water" | "tears" | "tear" | "cry" | "crying" | "पानी" => "drop.fill",
-        "ocean" | "sea" | "waves" | "river" | "wave" => "water.waves",
+        "ocean" | "sea" | "waves" | "river" | "wave" | "lake" | "नदी" => "water.waves",
         "snow" | "winter" | "cold" | "ice" => "snowflake",
-        "fire" | "flame" | "flames" | "burn" | "burning" | "hot" | "आग" => "flame.fill",
-        "lightning" | "power" | "electric" => "bolt.fill",
+        "candle" | "fire" | "flame" | "flames" | "burn" | "burning" | "hot" | "आग" => {
+            "flame.fill"
+        }
+        "lightning" | "power" | "electric" | "energy" | "bolt" => "bolt.fill",
         "world" | "earth" | "planet" | "दुनिया" => "globe.americas.fill",
         "town" | "city" | "streets" => "building.2.fill",
         "home" | "house" | "घर" => "house.fill",
@@ -125,33 +154,52 @@ fn icon(word: &str) -> &'static str {
         "touch" | "feel" => "hand.tap.fill",
         "ear" | "hear" | "hearing" | "listen" | "heard" => "ear.fill",
         "call" | "phone" | "calling" => "phone.fill",
-        "loud" | "louder" | "sound" => "speaker.wave.3.fill",
+        "text" | "message" => "message.fill",
+        "letter" => "envelope.fill",
+        "picture" | "photo" | "camera" => "camera.fill",
+        "loud" | "louder" => "speaker.wave.3.fill",
         "quiet" | "silence" | "silent" => "speaker.slash.fill",
-        "sing" | "sings" | "singing" | "voice" | "scream" => "mic.fill",
+        "sing" | "sings" | "singing" | "voice" | "microphone" | "scream" => "music.mic",
+        "bass" | "beat" | "sound" | "vibe" | "vibes" => "waveform",
+        "rhythm" => "metronome.fill",
+        "guitar" => "guitars.fill",
+        "piano" | "keys" => "pianokeys",
+        "record" => "record.circle",
+        "band" => "music.note.list",
+        "radio" => "radio.fill",
         "dance" | "dances" | "dancing" => "figure.dance",
         "run" | "running" | "runs" | "chase" => "figure.run",
         "walk" | "walking" | "walks" => "figure.walk",
         "song" | "music" | "melody" | "songs" | "गीत" => "music.note",
-        "beat" | "rhythm" => "waveform",
         "headphones" => "headphones",
         "plane" | "flight" | "fly" | "flying" => "airplane",
-        "car" | "drive" | "driving" => "car.fill",
+        "car" | "drive" | "driving" | "ride" => "car.fill",
+        "bike" | "bicycle" => "bicycle",
+        "bus" => "bus.fill",
+        "ship" => "ferry.fill",
         "train" => "tram.fill",
-        "boat" | "sail" | "ship" => "sailboat.fill",
-        "rose" | "flower" | "flowers" | "bloom" => "camera.macro",
-        "garden" | "spring" | "green" | "leaves" | "leaf" => "leaf.fill",
+        "boat" | "sail" | "नाव" => "sailboat.fill",
+        "garden" | "bloom" => "camera.macro",
+        "rose" | "flower" | "flowers" | "spring" | "green" | "leaves" | "leaf" | "grass"
+        | "seed" => "leaf.fill",
         "tree" | "trees" | "forest" => "tree.fill",
         "mountain" | "mountains" => "mountain.2.fill",
-        "money" | "cash" | "coin" | "coins" | "dollar" | "dollars" => "dollarsign.circle.fill",
+        "money" | "coin" | "coins" | "dollar" | "dollars" => "dollarsign.circle.fill",
+        "cash" => "banknote.fill",
+        "card" | "paid" => "creditcard.fill",
+        "king" | "queen" | "crown" => "crown.fill",
+        "gift" => "gift.fill",
+        "bell" => "bell.fill",
         "diamond" | "diamonds" => "diamond.fill",
-        "key" | "keys" => "key.fill",
+        "key" => "key.fill",
+        "unlock" => "lock.open.fill",
+        "anchor" => "anchor",
         "lock" | "locked" => "lock.fill",
         "smile" | "happy" | "smiling" => "face.smiling.fill",
         "dream" | "dreams" | "sleep" | "sleeping" => "moon.zzz.fill",
         "bird" | "birds" => "bird.fill",
         "book" | "story" | "read" => "book.fill",
-        "mind" | "think" | "thinking" => "brain.head.profile",
-        "picture" | "photo" | "camera" => "camera.fill",
+        "brain" | "mind" | "think" | "thinking" => "brain.fill",
         _ => "",
     }
 }

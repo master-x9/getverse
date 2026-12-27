@@ -7,21 +7,28 @@
 </p>
 
 <p align="center">
-  <img alt="macOS 12 or later" src="https://img.shields.io/badge/macOS-12%2B-252530?style=flat-square&logo=apple">
-  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-ARM64-9982ed?style=flat-square">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-ff94ad?style=flat-square"></a>
+  <kbd>macOS 12+</kbd> &nbsp; <kbd>Apple silicon</kbd> &nbsp; <a href="LICENSE">MIT license</a>
 </p>
 
 Verse follows the song playing on your Mac and animates each word on your desktop or Lock Screen. Connect Spotify or Apple Music, or play a local recording with a timed lyric file.
 
 [![Six Verse styles showing kinetic type, branches, constellations, notifications, a gliding phrase and a magnetic rose](docs/styles.jpg)](https://getverseapp.vercel.app/#styles)
 
+## Install
+
+With [Homebrew](https://brew.sh/), run this command in Terminal.
+
+```sh
+brew install --cask master-x9/tap/verse
+```
+
+Prefer a disk image? Open [Verse.dmg](https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg), drag **Verse** into **Applications**, then eject the disk image.
+
 ## Get started
 
-1. Open [Verse.dmg](https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg), drag **Verse** into **Applications**, then eject the disk image.
-2. Open Verse. The gallery starts with a silent demo. Use <kbd>←</kbd> and <kbd>→</kbd> to browse, then press <kbd>Return</kbd> to select a style.
-3. Choose **Connect music** and allow Automation for your player, or drop [Paper Boats.lrc](app/examples/Paper%20Boats.lrc) into the gallery for a 24-second Hindi and English demo.
-4. Under **Lock Screen**, choose your displays. Enable **Show lyrics while unlocked** for a desktop overlay that lets clicks pass through.
+1. Open Verse. The gallery starts with a silent demo. Use <kbd>←</kbd> and <kbd>→</kbd> to browse, then press <kbd>Return</kbd> to select a style.
+2. Choose **Connect music** and allow Automation for your player, or drop [Paper Boats.lrc](app/examples/Paper%20Boats.lrc) into the gallery for a 24-second Hindi and English demo.
+3. Under **Lock Screen**, choose your displays. Enable **Show lyrics while unlocked** for a desktop overlay that lets clicks pass through.
 
 > [!IMPORTANT]
 > The download is for Apple silicon Macs running macOS 12 or newer. It is ad hoc signed and has not been notarized by Apple. macOS may block it. Check the [release checksum](https://github.com/master-x9/getverse/releases/latest) or [build from source](#build-from-source).
@@ -41,7 +48,7 @@ Use **Playback** to shift the lyrics in 0.1-second steps. Press <kbd>Space</kbd>
 
 - **Lock Screen** starts enabled for the primary display. Anyone nearby can read the lyrics. Disable it in the menu bar or Lock Screen settings. This feature uses private macOS window APIs and may stop working across OS updates.
 - **Automatic lyrics** sends the title and artist of connected tracks to [LRCLIB](https://lrclib.net/) when local lyrics are missing. Turn it off in Playback before connecting for local lyrics only.
-- **Artwork matching** is optional. It can fetch Spotify covers from `i.scdn.co`. The map style can request Apple Maps tiles for a fixed route in San Francisco. It does not need your location.
+- **Artwork matching** is optional. It can fetch Spotify covers from `i.scdn.co`. The map style can request Apple Maps tiles and walking directions for preset routes in San Francisco. It does not need your location.
 
 ## Build from source
 
@@ -74,4 +81,4 @@ shasum -a 256 Verse.dmg
 
 Start with [the scene renderer](app/src/scenes.rs), [playback and timing](app/src/song.rs), or [the static website](public). For the site, serve `public/` with an HTTP server that supports byte ranges so the video can seek. For animation changes, please include the style name and a short recording using the demo or your own lyrics.
 
-Verse is an independent project inspired by [Verci](https://verci.xyz/). It is not affiliated with Verci, Spotify or Apple. Verse code is available under the [MIT license](LICENSE).
+Verse is an independent project inspired by [Verci](https://verci.xyz/). It is not affiliated with Verci, Spotify or Apple. Verse code is available under the [MIT license](LICENSE). The website uses [Bricolage Grotesque](public/fonts/bricolagegrotesque-LICENSE.txt) and [Instrument Sans](public/fonts/instrumentsans-LICENSE.txt) under the SIL Open Font License.

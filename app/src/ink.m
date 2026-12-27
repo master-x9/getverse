@@ -4,7 +4,7 @@
 static NSFont *face(size_t style, CGFloat em) {
     BOOL regular = style >= 8;
     if (regular) style -= 8;
-    NSFontWeight weight = regular ? NSFontWeightRegular : NSFontWeightHeavy;
+    NSFontWeight weight = regular ? NSFontWeightRegular : NSFontWeightSemibold;
     NSFont *base = [NSFont systemFontOfSize:em weight:weight];
     if (style == 1 || style == 2) {
         NSFontDescriptorSystemDesign design = style == 1 ? NSFontDescriptorSystemDesignRounded : NSFontDescriptorSystemDesignSerif;
@@ -15,7 +15,7 @@ static NSFont *face(size_t style, CGFloat em) {
     if (style < 3 || style > 6) return base;
     NSString *names[][2] = {
         {@"HelveticaNeue-Bold", @"HelveticaNeue"},
-        {@"AvenirNext-Heavy", @"AvenirNext-Regular"},
+        {@"AvenirNext-Bold", @"AvenirNext-Regular"},
         {@"Futura-Bold", @"Futura-Medium"},
         {@"Didot-Bold", @"Didot"}
     };

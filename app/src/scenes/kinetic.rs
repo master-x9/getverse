@@ -108,7 +108,7 @@ fn phrases(p: &Painter, line: &Line, font: usize, slot: bool, capacity: f32) -> 
                 0.25
             };
             let penalty = if slot {
-                [0.3, 0.55, 1.3][j - i] + 5. * (0.74 - capacity / width).max(0.) + 0.6 * cut
+                [1.3, 0.55, 0.3][j - i] + 5. * (0.74 - capacity / width).max(0.) + 0.6 * cut
             } else {
                 [0.9, 0.35, 0.4][j - i] + 4. * (1. - capacity / width).max(0.) + 0.7 * cut
             };
@@ -372,7 +372,7 @@ impl Scene<'_> {
                         vec2(box_w, size * 1.12),
                     ),
                     0,
-                    alpha(accent, amount),
+                    alpha(prefs.colors[1], amount),
                 );
             }
             for (j, g) in list.iter().enumerate() {
@@ -391,7 +391,11 @@ impl Scene<'_> {
                     x + g.x * size,
                     baseline + size * (g.ink.offset.y + (phase - 1.) * 1.08 + drop * 1.32),
                 );
-                let color = if boxed { prefs.colors[1] } else { accent };
+                let color = if boxed {
+                    contrast(prefs.colors[1])
+                } else {
+                    accent
+                };
                 g.ink
                     .draw(p, c, size * g.ink.em.y, alpha(color, weight), blur);
             }
@@ -549,7 +553,7 @@ impl Scene<'_> {
                         * size;
                 let rect = Rect::from_center_size(c, sz * size);
                 let mut mesh = Mesh::default();
-                mesh.add_colored_rect(rect, alpha(accent, weight * reveal));
+                mesh.add_colored_rect(rect, alpha(prefs.colors[1], weight * reveal));
                 mesh.rotate(rotate, c);
                 p.add(mesh);
             }
@@ -563,7 +567,11 @@ impl Scene<'_> {
                 let lift = (1. - spring) * if silk { 0.13 } else { 0.42 };
                 let pos = vec2(x + g.x, baseline + g.ink.offset.y + lift);
                 let c = center + rotate * pos * size;
-                let color = if boxed { prefs.colors[1] } else { accent };
+                let color = if boxed {
+                    contrast(prefs.colors[1])
+                } else {
+                    accent
+                };
                 let shine = if !silk && !boxed {
                     0.32 * (-((age - 0.15) * 15.).powi(2)).exp()
                 } else {
@@ -600,6 +608,8 @@ mod tests {
             {
                 assert_eq!(glyphs(&p, joined, 0).len(), 1);
             }
+            let short = Line::demo(0., "one two three");
+            assert_eq!(phrases(&p, &short, 0, true, 20.), vec![0..3]);
             for words in [
                 "one",
                 "two three",

@@ -458,7 +458,7 @@ impl Panel {
         let words = it.words.clone();
         let lyric = match it.kind {
             Message => make(words, 8, 17., 272., 172.),
-            Place => make(words, 0, 16., 256., 44.),
+            Place => make(words, 0, 16., 256., 57.),
             Map => make(words, 0, 16., 260., 44.),
             Cash => {
                 let mut cash = make(words.clone(), 1, 44., 218., 50.);
@@ -505,7 +505,7 @@ impl Panel {
         let h = lyric.size.y;
         let size = match it.kind {
             Message => vec2((lyric.size.x + 28.).max(40.), h + 20.),
-            Place => vec2(280., 158. + h + 42.),
+            Place => vec2(280., 84. + h + 42.),
             Map => vec2(374., 150. + h + 40.),
             Cash => vec2(250., h + 66.),
             Island => vec2(374., h.max(44.) + 88.),
@@ -542,8 +542,8 @@ fn tail(p: &Painter, r: Rect, right: bool, u: f32, color: Color32) {
         let bezier = |a: f32, b: f32, c: f32, d: f32| {
             a * q * q * q + 3. * b * q * q * t + 3. * c * q * t * t + d * t * t * t
         };
-        let outer = at(bezier(-0.25, -0.25, 0., 4.4), bezier(-17., -7., -3., -0.15));
-        let inner = at(bezier(-19., -17., -7., 4.4), bezier(-17., -5., 0.8, -0.15));
+        let outer = at(bezier(-0.45, -0.45, -15., -6.), bezier(-18., -5., -3., 6.));
+        let inner = at(bezier(-23., -20., -15., -6.), bezier(-18., -3., 3., 6.));
         mesh.colored_vertex(inner + vec2(-dir * 0.4, 0.9) * aa, Color32::TRANSPARENT);
         mesh.colored_vertex(inner, color);
         mesh.colored_vertex(outer, color);
@@ -642,7 +642,12 @@ impl Scene<'_> {
         } = *self;
         let lines = &player.lines;
         let notices = id == 12;
-        let u = (r.width() * 0.94 / 402.).min(r.height() / 320. * if notices { 1.13 } else { 1. });
+        let height = match id {
+            9 => 298.,
+            12 => 283.,
+            _ => 320.,
+        };
+        let u = (r.width() * 0.94 / 402.).min(r.height() / height);
         // Reopening an edited LRC can reuse the same title, timing and heap
         // address. Check the words too and keep just one plan per visible feed.
         let mut hash = DefaultHasher::new();
@@ -670,15 +675,20 @@ impl Scene<'_> {
         };
         let count = items.partition_point(|it| it.start <= time);
         let padding = match id {
-            9 => 80.,
+            9 => 65.,
             10 => 60.,
             _ => 52.,
         };
         let mut bottom = r.top()
-            + (r.height() * 0.76)
+            + (r.height() * 0.78)
                 .min(r.height() - padding * u)
                 .max(r.height() * 0.55);
-        let x = r.center().x;
+        let drift = if id == 9 && !self.sample {
+            (self.clock() * 0.33).sin() as f32 * u * 6.
+        } else {
+            0.
+        };
+        let x = r.center().x + drift;
         if let Some(next) = items.get(count)
             && next.kind != Glance
             && (!notices || next.kind == Siri)
@@ -767,7 +777,7 @@ impl Scene<'_> {
             if it.stamp && !notices {
                 caption(
                     &layer,
-                    frame.center_top() - vec2(0., 15. * u),
+                    pos2(x, frame.top() - 15. * u),
                     &format!(
                         "Today  {}",
                         clock(it.start - time, self.sample || self.capture)
@@ -820,7 +830,35 @@ impl Scene<'_> {
             same = gap == 2.;
         }
         for (it, panel, painter, frame, has_tail) in visible.into_iter().rev() {
-            self.draw_panel(&painter, frame, u, it, &panel, has_tail);
+            let age = time - it.start;
+            let scale = if id == 9 && age < 0.46 {
+                0.76 + 0.24 * spring(age, 0.34, 0.65)
+            } else {
+                1.
+            };
+            let size = frame.size() * scale;
+            let frame = Rect::from_center_size(frame.center(), size);
+            let paint = |p: &Painter| self.draw_panel(p, frame, u * scale, it, &panel, has_tail);
+            // Fade the top of outgoing cards without painting a backdrop over the wallpaper.
+            if frame.top() < r.top() + 42. * u && !self.sample {
+                for strip in 0..=8 {
+                    let top = r.top() + (16. + 3.25 * strip as f32) * u;
+                    let bottom = if strip == 8 {
+                        r.bottom()
+                    } else {
+                        top + 3.25 * u
+                    };
+                    let clip = Rect::from_min_max(pos2(r.left(), top), pos2(r.right(), bottom));
+                    if !clip.intersects(frame.expand(12. * u)) {
+                        continue;
+                    }
+                    let mut p = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
+                    p.multiply_opacity(ease((strip as f32 + 0.5) / 8.));
+                    paint(&p);
+                }
+            } else {
+                paint(&painter);
+            }
         }
     }
 
@@ -848,6 +886,17 @@ impl Scene<'_> {
             .map(|word| super::icon(word))
             .find(|s| !s.is_empty())
             .unwrap_or("bolt.fill");
+        if matches!(it.kind, Message | Place) && age < 0.46 {
+            let phase = ease(age / 0.46);
+            let glow = if it.right { BLUE } else { W };
+            let distance = 12. * u * phase;
+            p.rect_stroke(
+                r.expand(distance),
+                (20. * u + distance).round() as u8,
+                Stroke::new((0.8 * u).max(0.5), alpha(glow, 0.28 * (1. - phase))),
+                StrokeKind::Outside,
+            );
+        }
         match it.kind {
             Message => {
                 let color = if it.right { BLUE } else { unpack(0x252529) };
@@ -861,21 +910,66 @@ impl Scene<'_> {
                 let (name, mark) =
                     place(&line.words[it.words.clone()]).unwrap_or(("San Francisco, CA", "mappin"));
                 pill(p, r, 20. * u, unpack(0x242428));
-                let mh = if it.kind == Map { 150. } else { 158. };
+                let mh = if it.kind == Map { 150. } else { 84. };
                 let map = rect(0., 0., panel.size.x, mh);
                 city(p, map, 20. * u, vec2(0.49, 0.57), false, true);
-                let color = if it.kind == Map {
+                let transit = it.kind == Place && it.line.is_multiple_of(2);
+                let color = if transit {
+                    unpack(0xff453a)
+                } else if it.kind == Map {
                     BLUE
                 } else {
                     unpack(0xbf5af2)
                 };
-                let pin = pos(
-                    panel.size.x / 2.,
-                    mh / 2. - 22. * (1. - spring(age, 0.44, 0.65)),
+                if transit {
+                    let path = [
+                        (29., 44.),
+                        (46., 51.),
+                        (69., 42.),
+                        (82., 48.),
+                        (98., 30.),
+                        (114., 47.),
+                        (145., 32.),
+                        (163., 35.),
+                        (190., 49.),
+                        (211., 40.),
+                        (243., 38.),
+                    ]
+                    .map(|(x, y)| pos(x, y));
+                    for (w, col) in [(8., unpack(0x193868)), (5., BLUE)] {
+                        p.add(Shape::line(path.to_vec(), Stroke::new(w * u, col)));
+                    }
+                    let t = (age / (line.end - line.start).max(0.25)).clamp(0., 1.)
+                        * (path.len() - 1) as f32;
+                    let i = (t as usize).min(path.len() - 2);
+                    let c = path[i].lerp(path[i + 1], t - i as f32);
+                    p.circle_filled(c, 7.5 * u, W);
+                    p.circle_filled(c, 5.0 * u, BLUE);
+                }
+                let pin = if transit {
+                    pos(243., 38.)
+                } else {
+                    pos(panel.size.x / 2., mh * 0.58)
+                };
+                let pin = pin - vec2(0., (11. + 16. * (1. - spring(age, 0.44, 0.65))) * u);
+                let size = if transit { 12. } else { 15. };
+                p.add(Shape::convex_polygon(
+                    vec![
+                        pin + vec2(-9., 6.) * u,
+                        pin + vec2(0., 18.) * u,
+                        pin + vec2(9., 6.) * u,
+                    ],
+                    color,
+                    Stroke::NONE,
+                ));
+                p.circle_filled(pin, size * u, color);
+                symbol(
+                    p,
+                    pin,
+                    if transit { "mappin" } else { mark },
+                    size * 1.1 * u,
+                    W,
                 );
-                p.circle_filled(pin, 19. * u, W);
-                p.circle_filled(pin, 17. * u, color);
-                symbol(p, pin, mark, 18. * u, W);
                 icon(17., mh - 15., "applelogo", 12., W);
                 cap(39., mh - 15., "Maps", 12., true, W, 34.);
                 body(14., mh + 9.);
@@ -946,7 +1040,10 @@ impl Scene<'_> {
             }
             Pay => {
                 glass(p, r, 22. * u, unpack(0x19191c));
-                let pay = if self.player.demo || self.player.title.is_empty() {
+                let pay = if self.player.demo
+                    || self.player.title.is_empty()
+                    || p.ctx().viewport_id() != ViewportId::ROOT
+                {
                     "Pay".to_owned()
                 } else {
                     format!("Pay {}", self.player.title)
@@ -1080,8 +1177,7 @@ impl Scene<'_> {
     }
 }
 
-// Fixed waypoints around Union Square. Both the offline and MapKit views follow
-// the same track and consume the same amount of song time on each segment.
+// Offline and gallery fallback around Union Square.
 const POINTS: [[f64; 2]; 8] = [
     [37.78532, -122.40636],
     [37.78984, -122.40724],
@@ -1105,23 +1201,37 @@ const STREETS: [&str; 7] = [
 #[derive(Clone)]
 struct Snapshot {
     texture: TextureHandle,
-    points: [Vec2; POINTS.len()],
+    #[cfg(all(target_os = "macos", not(test)))]
+    course: u32,
+    points: Arc<[[f64; 3]]>,
 }
 
 #[cfg(all(target_os = "macos", not(test)))]
-fn snapshot(p: &Painter, tilt: bool) -> Option<Snapshot> {
+fn snapshot(p: &Painter, tilt: bool, course: u32) -> Option<Snapshot> {
     unsafe extern "C" {
-        fn verse_map(tilted: bool, points: *mut [f64; 2], count: usize) -> *const u8;
+        fn verse_map(
+            tilted: bool,
+            course: u32,
+            points: *mut [f64; 3],
+            count: *mut usize,
+        ) -> *const u8;
     }
     let key = Id::new(("route", tilt));
-    if let Some(cached) = p.ctx().data_mut(|data| data.get_temp::<Snapshot>(key)) {
+    if let Some(cached) = p.ctx().data_mut(|data| data.get_temp::<Snapshot>(key))
+        && cached.course == course
+    {
         return Some(cached);
     }
-    let mut points = POINTS;
+    let mut points = [[0.; 3]; 256];
+    let mut count = points.len();
     // The main-thread callback retains the RGBA buffer until this thread's next
     // call. Copy immediately so no borrowed pixels reach a later egui frame.
-    let ptr = unsafe { verse_map(tilt, points.as_mut_ptr(), points.len()) };
-    if ptr.is_null() {
+    let ptr = unsafe { verse_map(tilt, course, points.as_mut_ptr(), &mut count) };
+    if ptr.is_null()
+        || !(2..=points.len()).contains(&count)
+        || points[..count].iter().flatten().any(|x| !x.is_finite())
+        || points[count - 1][2] <= 0.
+    {
         return None;
     }
     let pixels = unsafe { std::slice::from_raw_parts(ptr, 1800 * 1200 * 4) };
@@ -1130,7 +1240,8 @@ fn snapshot(p: &Painter, tilt: bool) -> Option<Snapshot> {
         texture: p
             .ctx()
             .load_texture("San Francisco", image, TextureOptions::LINEAR),
-        points: points.map(|[x, y]| vec2(x as f32, y as f32)),
+        course,
+        points: Arc::from(&points[..count]),
     };
     p.ctx()
         .data_mut(|data| data.insert_temp(key, snapshot.clone()));
@@ -1255,6 +1366,23 @@ fn city(p: &Painter, r: Rect, radius: f32, focus: Vec2, tilt: bool, coast: bool)
     }
 }
 
+fn walk_at(points: &[[f64; 3]], progress: f32) -> (usize, f32, f32, f32) {
+    let total = points[points.len() - 1][2];
+    let distance = progress.clamp(0., 1.) as f64 * total;
+    let i = points
+        .partition_point(|p| p[2] <= distance)
+        .saturating_sub(1)
+        .min(points.len() - 2);
+    let remaining = points[i + 1][2] - distance;
+    let t = 1. - remaining / (points[i + 1][2] - points[i][2]).max(0.001);
+    (
+        i,
+        t.clamp(0., 1.) as f32,
+        remaining.max(0.) as f32,
+        total as f32,
+    )
+}
+
 fn travel(progress: f32) -> (usize, f32, f32, f32) {
     let mut lengths = [0_f32; 7];
     for (d, pair) in lengths.iter_mut().zip(POINTS.windows(2)) {
@@ -1299,21 +1427,22 @@ impl Scene<'_> {
         let start = player.lines[0].start;
         let duration = (player.duration - start).max(0.1);
         let progress = ((time - start) / duration).clamp(0., 1.);
-        let (seg, t, meters, total) = travel(progress);
         let line = &player.lines[n];
         let native: Option<Snapshot> = {
             #[cfg(all(target_os = "macos", not(test)))]
             if !self.sample && !self.capture {
-                snapshot(p, tilt)
+                snapshot(p, tilt, (player.lines.len() % 10) as u32)
             } else {
                 None
             }
             #[cfg(any(not(target_os = "macos"), test))]
             None
         };
-        let points = if let Some(snapshot) = native {
+        let (points, seg, t, meters, total, place) = if let Some(snapshot) = native {
             let path = snapshot.points;
-            let dot = lerp(path[seg]..=path[seg + 1], t);
+            let (seg, t, meters, total) = walk_at(&path, progress);
+            let xy = |v: &[f64; 3]| vec2(v[0] as f32, v[1] as f32);
+            let dot = lerp(xy(&path[seg])..=xy(&path[seg + 1]), t);
             let scale = (map.width() / 1.5).max(map.height()) * 1.67;
             let size = vec2(1.5, 1.) * scale;
             let span = map.size() / size;
@@ -1323,8 +1452,13 @@ impl Scene<'_> {
                 epaint::RectShape::filled(map, rad.round() as u8, W)
                     .with_texture(snapshot.texture.id(), uv),
             );
-            path.map(|xy| map.min + (xy - origin) * size)
+            let pts = path
+                .iter()
+                .map(|pt| map.min + (xy(pt) - origin) * size)
+                .collect::<Vec<_>>();
+            (pts, seg, t, meters, total, "San Francisco")
         } else {
+            let (seg, t, meters, total) = travel(progress);
             let path = [
                 vec2(1., 3.),
                 vec2(1., -2.),
@@ -1338,11 +1472,12 @@ impl Scene<'_> {
             .map(|v| vec2(v.x * 0.265 - v.y * 0.024, v.y * 0.139 + v.x * 0.041));
             let focus = lerp(path[seg]..=path[seg + 1], t) - vec2(0.1, 0.10);
             city(p, map, rad, focus, tilt, false);
-            path.map(|v| {
+            let pts = path.map(|v| {
                 let d = v - focus;
                 map.center()
                     + vec2(d.x * if tilt { 1. + d.y * 0.24 } else { 1. }, d.y) * map.height()
-            })
+            });
+            (pts.to_vec(), seg, t, meters, total, STREETS[seg])
         };
         let p = &p.with_clip_rect(map.intersect(p.clip_rect()));
         let current = points[seg].lerp(points[seg + 1], t);
@@ -1384,20 +1519,24 @@ impl Scene<'_> {
         );
         let glass_color = Color32::from_rgba_premultiplied(27, 29, 34, 231);
         glass(p, head, 18. * u, glass_color);
-        let dir = if t < 0.65 {
+        let turn = if seg + 2 < points.len() {
+            (points[seg + 1] - points[seg])
+                .normalized()
+                .rot90()
+                .dot((points[seg + 2] - points[seg + 1]).normalized())
+        } else {
+            0.
+        };
+        let dir = if t < 0.65 || turn.abs() < 0.25 {
             "arrow.up"
-        } else if matches!(seg, 0..=3) {
+        } else if turn > 0. {
             "arrow.turn.up.left"
         } else {
             "arrow.turn.up.right"
         };
         symbol(p, head.min + vec2(29., 32.) * u, dir, 32. * u, W);
         lyric.draw(p, head.min + vec2(53., 12.) * u, line, time, u);
-        let info = format!(
-            "{} m   {}",
-            (meters / 10.).round() as i32 * 10,
-            STREETS[seg]
-        );
+        let info = format!("{} m   {}", (meters / 10.).round() as i32 * 10, place);
         let info_ink = ink::word(p, &info, 8);
         caption(
             p,
@@ -1542,6 +1681,19 @@ mod tests {
             });
             assert!(out.shapes.len() > 6, "missing notification at {t}");
         }
+    }
+
+    #[test]
+    fn walking_route_uses_distance_and_handles_duplicate_vertices() {
+        let points = [
+            [0., 0., 0.],
+            [0.1, 0., 25.],
+            [0.1, 0., 25.],
+            [0.1, 1., 100.],
+        ];
+        assert_eq!(walk_at(&points, 0.125), (0, 0.5, 12.5, 100.));
+        assert_eq!(walk_at(&points, 0.25), (2, 0., 75., 100.));
+        assert_eq!(walk_at(&points, 1.), (2, 1., 0., 100.));
     }
 
     #[test]

@@ -88,9 +88,9 @@ impl Default for Prefs {
         Self {
             style: 0,
             pins: [false; 19],
-            colors: [unpack(PALETTE[0]), W, Color32::from_white_alpha(192)],
+            colors: [W, unpack(PALETTE[0]), W],
             scale: 1.,
-            font: 5,
+            font: 0,
             auto: false,
             keep: false,
             delay: 0.,
@@ -1376,7 +1376,7 @@ impl App {
                 ui.spacing_mut().slider_width = 232.;
                 ui.add(
                     Slider::new(&mut prefs.scale, 0.7..=1.6)
-                        .step_by(0.05)
+                        .step_by(0.01)
                         .show_value(false),
                 );
                 ui.label(RichText::new("A").font(bold(23.)));

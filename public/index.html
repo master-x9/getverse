@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Verse — Animated lyrics for Mac</title>
   <meta name="description" content="Follow Spotify, Apple Music and local songs word by word on your Mac desktop or Lock Screen. Try 19 animated lyric styles. Free and open source.">
-  <meta name="theme-color" content="#030305">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/icon.png">
   <link rel="canonical" href="https://getverseapp.vercel.app/">
   <meta property="og:title" content="Verse — Animated lyrics for Mac">
   <meta property="og:description" content="19 ways to see your songs. Free and open source for Apple silicon.">
   <meta property="og:image" content="https://getverseapp.vercel.app/social.jpg">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/bricolagegrotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrumentsans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="preview.js"></script>
 </head>
@@ -29,52 +31,87 @@
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4a2 2 0 0 1 3-1.7l13 8a2 2 0 0 1 0 3.4l-13 8A2 2 0 0 1 5 20Z"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <aside>Verse is free and open source. <a href="https://github.com/master-x9/getverse">Explore the code on GitHub</a><button aria-label="Dismiss announcement">×</button></aside>
   <header>
-    <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Verse</a>
-    <nav aria-label="Main"><a href="#styles">Styles</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
-    <a class="github" aria-label="Verse on GitHub" href="https://github.com/master-x9/getverse"><svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span><svg class="external" aria-hidden="true"><use href="#arrow"/></svg></a>
+    <a class="brand" href="#top" aria-label="Verse home"><svg aria-hidden="true"><use href="#mark"/></svg>verse</a>
+    <nav aria-label="Main">
+      <a href="#styles">Styles</a>
+      <a href="#faq">FAQ</a>
+      <a class="download" href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg"><svg aria-hidden="true"><use href="#apple"/></svg>Get Verse <span>Free</span></a>
+    </nav>
   </header>
-  <main>
+  <main id="main">
     <section class="hero" aria-labelledby="title">
+      <a class="release" href="https://github.com/master-x9/getverse/releases/latest"><b>Verse 0.1.1</b>New typography and sharper highlights</a>
       <h1 id="title">Verse</h1>
       <h2>Animated lyrics for Mac</h2>
-      <p>Follow every word on your desktop or Lock Screen,<br> synced with Spotify and Apple Music.</p>
+      <p>Follow each word as it’s sung, on your Lock Screen or over your desktop.</p>
+      <a class="button download" href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac <span>DMG</span><b>Free</b></a>
       <div class="actions">
-        <a class="button" href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
-        <a class="button demo" href="#styles"><svg aria-hidden="true"><use href="#play"/></svg>Watch demo</a>
+        <a class="button demo" href="#styles"><svg aria-hidden="true"><use href="#play"/></svg>Preview 19 styles</a>
+        <a class="button" href="https://github.com/master-x9/getverse"><svg aria-hidden="true"><use href="#github"/></svg>View on GitHub</a>
       </div>
-      <small>Free &amp; open source <b>·</b> macOS 12+ <b>·</b> Apple silicon</small>
+      <div class="brew" id="brew">
+        <code translate="no">brew install --cask master-x9/tap/verse</code>
+        <button aria-label="Copy Homebrew command" title="Copy Homebrew command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg></button>
+        <span role="status"></span>
+      </div>
+      <small>Spotify and Apple Music · macOS 12 or later · Apple silicon</small>
     </section>
-    <section id="styles" aria-label="Preview 19 animation styles">
-      <div class="screen">
-        <video controls muted playsinline loop preload="metadata" poster="ship.jpg" src="verse.mp4" aria-label="Silent demo of all 19 Verse styles, starting with Ship"></video>
-        <div class="lights" aria-hidden="true"></div>
-        <button id="back" aria-label="Previous style"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-        <button id="next" aria-label="Next style"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-      </div>
-      <div class="controls">
-        <button id="toggle" aria-label="Play preview"><svg aria-hidden="true"><use href="#play"/></svg></button>
-        <label><select aria-label="Choose a lyric style"></select></label>
-        <input aria-label="Preview position" type="range" min="0" max="66.5" step="0.1" value="0">
-        <output>1 / 19</output>
-      </div>
+    <div class="messages">
+      <video src="messages.mp4" muted playsinline loop controls poster="messages.jpg" aria-label="Silent preview of Verse turning lyrics into a conversation, one word at a time"></video>
+      <button hidden>Play</button>
+    </div>
+    <section id="window" class="feature">
+      <div class="label">The app</div>
+      <h2>Find your style.<br>Make it yours.</h2>
+      <p>Browse the gallery as your song plays. Try a different typeface, adjust the size in 1% steps, or match the words to your album artwork.</p>
+      <img src="gallery.jpg" alt="Verse gallery showing the Ship style, typography controls, player connections and style thumbnails" width="1800" height="1129" loading="lazy">
+      <ol class="features">
+        <li><h3>Connect music</h3>Follow Spotify or Apple Music, or drop in a local recording.</li>
+        <li><h3>Pick a style</h3>Browse with the arrow keys and press Return to select.</li>
+        <li><h3>Choose a display</h3>Show the words on your Lock Screen or while you work.</li>
+      </ol>
     </section>
-    <section id="how" class="info">
-      <h2>How it works</h2>
+    <section id="styles" class="feature">
+      <div class="label">Styles</div>
+      <h2>One song.<br>19 ways to see it.</h2>
+      <p>Watch the words land in a stack, trace a constellation, or form a spinning record. Choose a style below to jump to its preview.</p>
+      <div class="player">
+        <div class="screen">
+          <video controls muted playsinline loop preload="metadata" poster="ship.jpg" src="verse.mp4" aria-label="Silent demo of all 19 Verse styles, starting with Ship"></video>
+          <button id="back" aria-label="Previous style"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button id="next" aria-label="Next style"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+        <div class="controls">
+          <button id="toggle" aria-label="Play preview"><svg aria-hidden="true"><use href="#play"/></svg></button>
+          <label><select aria-label="Choose a lyric style"></select></label>
+          <input aria-label="Preview position" type="range" min="0" max="66.5" step="0.1" value="0">
+          <output>1 / 19</output>
+        </div>
+      </div>
+      <div class="catalog"></div>
+    </section>
+    <section id="how" class="feature">
       <div>
-        <h3>Connect your player</h3>
-        <p>Play a song in Spotify or Apple Music, then choose <strong>Connect music</strong> in Verse. You can also drop in an audio file and its timed lyrics.</p>
-        <h3>Choose one of 19 styles</h3>
-        <p>Use the arrow keys to browse the gallery. Press Return to pick a style, then adjust the type size, font and colors.</p>
-        <h3>Choose where the words appear</h3>
-        <p>Open <strong>Lock Screen</strong> to pick your displays or turn on <strong>Show lyrics while unlocked</strong>. Click right through the desktop lyrics to keep working.</p>
+        <div class="label">Setup</div>
+        <h2>Get started<br>on your Mac.</h2>
+        <p>Use the <a href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg">disk image</a> or copy the <a href="#brew">Homebrew command</a>.</p>
+        <p>Verse is ad hoc signed. Apple hasn’t notarized it, so macOS may block the first launch.</p>
       </div>
+      <ol>
+        <li><h3>Install Verse</h3>Open Verse.dmg and drag Verse into Applications. Eject the disk image.</li>
+        <li><h3>Play a song</h3>Open Verse and choose Connect music. Select your player and allow Automation if prompted.</li>
+        <li><h3>Set up lyrics</h3>Choose Lock Screen to pick displays. Enable Show lyrics while unlocked to keep working through the desktop overlay.</li>
+      </ol>
     </section>
-    <section id="faq" class="info">
-      <h2>FAQ</h2>
+    <section id="faq" class="feature">
+      <div class="label">FAQ</div>
+      <h2>Common questions.</h2>
       <div>
         <details><summary>How do I install Verse?</summary>
-          <p>On an Apple silicon Mac running macOS 12 or later, open <a href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg">Verse.dmg</a> and drag Verse into Applications. Eject the disk image and open Verse from Applications.</p>
+          <p>Use the <a href="#brew">Homebrew command</a> on an Apple silicon Mac running macOS 12 or later, or open <a href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg">Verse.dmg</a> and drag Verse into Applications. Eject the disk image and open Verse from Applications.</p>
           <p>This build is ad hoc signed and hasn’t been notarized by Apple. macOS may block the first launch. You can verify the checksum on the <a href="https://github.com/master-x9/getverse/releases/latest">release page</a> or <a href="https://github.com/master-x9/getverse#build-from-source">build from source</a>.</p>
         </details>
         <details><summary>Where do lyrics come from?</summary>
@@ -89,7 +126,11 @@
         <details><summary>Is Verse free?</summary><p>Yes. The app and this website are open source under the <a href="https://github.com/master-x9/getverse/blob/main/LICENSE">MIT license</a>.</p></details>
       </div>
     </section>
+    <section class="closing">
+      <h2>Follow your next song.</h2>
+      <a class="button download" href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac <span>Free</span></a>
+    </section>
   </main>
-  <footer><a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Verse</a><a href="https://github.com/master-x9/getverse">GitHub</a><a href="https://github.com/master-x9/getverse/releases/latest">Release notes</a></footer>
+  <footer><a class="brand" href="#top" aria-label="Verse home"><svg aria-hidden="true"><use href="#mark"/></svg>verse</a><a href="https://github.com/master-x9/getverse">GitHub</a><a href="https://github.com/master-x9/getverse/releases/latest">Release notes</a></footer>
 </body>
 </html>
