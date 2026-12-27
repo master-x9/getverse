@@ -34,7 +34,7 @@ fn enabled(prefs: &Prefs, display: &Display, index: usize) -> bool {
 
 pub fn settings(ui: &mut Ui, prefs: &mut Prefs) {
     ui.checkbox(&mut prefs.lock_screen, "Show lyrics on the Lock Screen");
-    ui.small("Anyone nearby can see lyrics while a song or timed file is playing.");
+    ui.small("Anyone nearby can see the lyrics and selected background during playback.");
     if prefs.lock_screen {
         let screens = displays();
         ui.separator();
@@ -69,7 +69,7 @@ pub fn settings(ui: &mut Ui, prefs: &mut Prefs) {
 
 fn stage(w: f32, h: f32) -> Vec2 {
     let height = (h * 0.48).floor();
-    let width = (w * 0.9).min(height * 2.8).floor();
+    let width = w.floor();
     (vec2(width, height) * (1440. / width).min(1.)).round()
 }
 
@@ -98,7 +98,8 @@ pub fn render(app: &App, ctx: &Context, session: i32) {
             |ctx, _| {
                 let r = ctx.content_rect();
                 let p = ctx.layer_painter(LayerId::background());
-                app.scene(&p, r, app.prefs.style, false);
+                app.screen_background(&p, r, true);
+                app.playback(&p, r, app.prefs.style, true);
                 // This hidden surface contains only the lyric scene, never the gallery or desktop.
                 p.add(PaintCallback {
                     rect: r,
@@ -139,6 +140,8 @@ fn lock_settings_preserve_desktop_choices_and_safe_margins() {
         prefs.lock_displays = Some(vec!["1".into()]);
         assert_eq!(enabled(&prefs, &screen, i), i == 1);
         let rect = stage(w, h);
-        assert!(rect.x <= w && rect.y <= h * 0.48 && rect.x <= 1440.);
+        assert_eq!(rect.x, w.min(1440.));
+        assert!(rect.y <= h * 0.48);
+        assert!((rect.y - rect.x * (h * 0.48).floor() / w).abs() <= 0.5);
     }
 }

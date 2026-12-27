@@ -21,9 +21,14 @@ void menu_set(const char *items){
     NSMenu *menu=[NSMenu new];
     for(NSString *row in [[NSString stringWithUTF8String:items] componentsSeparatedByString:@"\n"]){
         if(!row.length){[menu addItem:NSMenuItem.separatorItem];continue;}
-        NSMenuItem *item=[menu addItemWithTitle:[row substringFromIndex:2] action:@selector(selectItem:) keyEquivalent:@""];
+        NSInteger tag=[[row substringToIndex:2] integerValue];
+        NSString *label=[row substringFromIndex:2];
+        BOOL checked=[label hasPrefix:@"✓ "];
+        if(checked)label=[label substringFromIndex:2];
+        NSMenuItem *item=[menu addItemWithTitle:label action:tag ? @selector(selectItem:) : NULL keyEquivalent:@""];
         item.target=target;
-        item.tag=[[row substringToIndex:2] integerValue];
+        item.tag=tag;
+        item.state=checked ? NSControlStateValueOn : NSControlStateValueOff;
     }
     tray.menu=menu;
 }
@@ -57,18 +62,29 @@ const char *preferences(const char *value){
     if(value)[defaults setObject:[NSString stringWithUTF8String:value] forKey:key];
     return [defaults stringForKey:key].UTF8String ?: "{}";
 }
-// The most populous vivid 4-bit RGB cluster wins. Keep a neutral fallback.
-static int cover_colour(CGImageSourceRef source){
+typedef struct { unsigned char *pixels; size_t width, height; } CoverBuffer;
+
+static int read_cover(CGImageSourceRef source, CoverBuffer *out){
     if(!source)return -1;
     NSDictionary *options=@{(id)kCGImageSourceCreateThumbnailFromImageAlways:@YES,
-                            (id)kCGImageSourceThumbnailMaxPixelSize:@160};
+                            (id)kCGImageSourceCreateThumbnailWithTransform:@YES,
+                            (id)kCGImageSourceThumbnailMaxPixelSize:@(out->width)};
     CGImageRef image=CGImageSourceCreateThumbnailAtIndex(source,0,(__bridge CFDictionaryRef)options);
     CFRelease(source);
     if(!image)return -1;
     unsigned char pixels[1600][4]={0};
     CGColorSpaceRef space=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef ctx=CGBitmapContextCreate(pixels,40,40,8,160,space,
-                        (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
+    CGBitmapInfo format = (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big;
+    CGContextRef full = w && h && w <= out->width && h <= out->height
+        ? CGBitmapContextCreate(out->pixels,w,h,8,w*4,space,format) : NULL;
+    if(!full){CGColorSpaceRelease(space);CGImageRelease(image);return -1;}
+    CGContextDrawImage(full,CGRectMake(0,0,w,h),image);
+    CGContextRelease(full);
+    out->width=w;
+    out->height=h;
+    // Keep the original 40 × 40 accent sample independent of the display size.
+    CGContextRef ctx=CGBitmapContextCreate(pixels,40,40,8,160,space,format);
     CGColorSpaceRelease(space);
     if(!ctx){CGImageRelease(image);return -1;}
     CGContextSetInterpolationQuality(ctx,kCGInterpolationHigh);
@@ -96,22 +112,22 @@ static int cover_colour(CGImageSourceRef source){
     int n=chosen->n;
     return ((chosen->r+n/2)/n<<16) | ((chosen->g+n/2)/n<<8) | ((chosen->b+n/2)/n);
 }
-int artwork_bytes(const unsigned char *bytes,size_t len){
-    if(!len || len>8*1024*1024)return -1;
+int artwork_bytes(const unsigned char *bytes,size_t len,CoverBuffer *out){
+    if(!out || !len || len>8*1024*1024)return -1;
     @autoreleasepool {
         NSData *data=[NSData dataWithBytesNoCopy:(void*)bytes length:len freeWhenDone:NO];
-        return cover_colour(CGImageSourceCreateWithData((__bridge CFDataRef)data,NULL));
+        return read_cover(CGImageSourceCreateWithData((__bridge CFDataRef)data,NULL),out);
     }
 }
-int artwork(const char *file){
+int artwork(const char *file,CoverBuffer *out){
     NSURL *url=[NSURL fileURLWithPath:[NSString stringWithUTF8String:file]];
     for(AVMetadataItem *item in [AVURLAsset URLAssetWithURL:url options:nil].commonMetadata){
         if([item.commonKey isEqual:AVMetadataCommonKeyArtwork]){
             NSData *data=item.dataValue;
-            return artwork_bytes(data.bytes,data.length);
+            return artwork_bytes(data.bytes,data.length,out);
         }
     }
-    return cover_colour(CGImageSourceCreateWithURL((__bridge CFURLRef)url,NULL));
+    return read_cover(CGImageSourceCreateWithURL((__bridge CFURLRef)url,NULL),out);
 }
 
 void overlay_pointer(float *x,float *y){
@@ -154,7 +170,7 @@ void launch_player(int i){
     NSURL *url=player_url(i);
     if(url)[ws openApplicationAtURL:url configuration:NSWorkspaceOpenConfiguration.configuration completionHandler:nil];
 }
-int player_artwork(int i, char *url, size_t capacity){
+int player_artwork(int i, char *url, size_t capacity, CoverBuffer *out){
     @autoreleasepool {
         NSRunningApplication *running=[NSRunningApplication runningApplicationsWithBundleIdentifier:bundle(i)].firstObject;
         if(!running)return -1;
@@ -167,7 +183,7 @@ int player_artwork(int i, char *url, size_t capacity){
         }
         Event *first=reference(track,'cArt','indx',[Event descriptorWithInt32:1]);
         NSData *data=request(app,'core','getd',property(first,'pRaw'),NULL).data;
-        return artwork_bytes(data.bytes,data.length);
+        return artwork_bytes(data.bytes,data.length,out);
     }
 }
 static NSDictionary *read_player(int i, bool toggle, bool connecting){

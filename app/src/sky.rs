@@ -104,3 +104,48 @@ pub fn fade(p: &Painter, r: Rect, top: Color32, bottom: Color32) {
     mesh.add_triangle(0, 2, 3);
     p.add(mesh);
 }
+
+// Fill the screen without stretching the cover. Fade the lock panel into the wallpaper.
+pub fn backdrop(p: &Painter, r: Rect, cover: Option<&TextureHandle>, locked: bool) {
+    let mut mesh = Mesh::default();
+    let uv = if let Some(cover) = cover {
+        mesh.texture_id = cover.id();
+        let ratio = r.size() / cover.size_vec2();
+        Rect::from_center_size(pos2(0.5, 0.5), ratio / ratio.max_elem())
+    } else {
+        Rect::from_min_max(epaint::WHITE_UV, epaint::WHITE_UV)
+    };
+    for (row, (y, light)) in [
+        (0., 155),
+        (0.12, 132),
+        (0.4, 94),
+        (0.6, 94),
+        (0.88, 132),
+        (1., 155),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let color = if locked && (y == 0. || y == 1.) {
+            Color32::TRANSPARENT
+        } else if cover.is_some() {
+            Color32::from_gray(light)
+        } else {
+            Color32::BLACK
+        };
+        for x in [0., 1.] {
+            let t = vec2(x, y);
+            mesh.vertices.push(epaint::Vertex {
+                pos: r.min + r.size() * t,
+                uv: uv.min + uv.size() * t,
+                color,
+            });
+        }
+        if row > 0 {
+            let i = row as u32 * 2;
+            mesh.add_triangle(i - 2, i - 1, i);
+            mesh.add_triangle(i, i - 1, i + 1);
+        }
+    }
+    p.add(mesh);
+}

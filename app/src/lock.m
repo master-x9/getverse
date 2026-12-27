@@ -118,11 +118,11 @@ static void attachPanel(VerseLyricPanel *panel) {
         attach(connection, space, (__bridge CFArrayRef)@[@(panel.windowNumber)], 7);
 }
 
-static VerseLyricPanel *newPanel(NSScreen *screen, CGFloat aspect) {
+static VerseLyricPanel *newPanel(NSScreen *screen) {
     NSRect bounds = screen.frame;
     CGFloat height = floor(bounds.size.height * 0.48);
-    CGFloat width = MIN(floor(height * aspect), bounds.size.width);
-    NSRect frame = NSMakeRect(floor(NSMidX(bounds) - width * 0.5),
+    CGFloat width = bounds.size.width;
+    NSRect frame = NSMakeRect(NSMinX(bounds),
                               floor(NSMinY(bounds) + bounds.size.height * 0.22), width, height);
     VerseLyricPanel *p = [[VerseLyricPanel alloc] initWithContentRect:frame
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
@@ -141,7 +141,8 @@ static VerseLyricPanel *newPanel(NSScreen *screen, CGFloat aspect) {
                            NSWindowCollectionBehaviorIgnoresCycle | NSWindowCollectionBehaviorFullScreenAuxiliary;
     p.level = CGWindowLevelForKey(kCGScreenSaverWindowLevelKey);
     NSImageView *image = [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
-    image.imageScaling = NSImageScaleProportionallyUpOrDown;
+    // The capped renderer rounds to whole pixels. Fill the last pixel at each edge.
+    image.imageScaling = NSImageScaleAxesIndependently;
     p.contentView = image;
     attachPanel(p);
     return p;
@@ -153,7 +154,7 @@ void verse_lock_frame(uint32_t display, const unsigned char *rgba, uint32_t widt
     if (!p) {
         for (NSScreen *screen in NSScreen.screens) {
             if (number(screen).unsignedIntValue == display) {
-                p = newPanel(screen, (CGFloat)width / height);
+                p = newPanel(screen);
                 panels[@(display)] = p;
                 break;
             }

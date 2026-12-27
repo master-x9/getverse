@@ -63,6 +63,18 @@ fn fonts(ctx: &Context) {
     d.families.insert(FontFamily::Name("Bold".into()), fallback);
     ctx.set_fonts(d);
 }
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Clone, Copy, Debug)]
+enum Backdrop {
+    AlbumArt,
+    Black,
+    Classic,
+}
+const BACKDROPS: [(i32, Backdrop, &str); 3] = [
+    (8, Backdrop::AlbumArt, "Dimmed Album Art"),
+    (9, Backdrop::Black, "Solid Black"),
+    (30, Backdrop::Classic, "Classic"),
+];
+
 #[derive(serde::Serialize, serde::Deserialize, PartialEq, Clone)]
 #[serde(default)]
 struct Prefs {
@@ -77,6 +89,7 @@ struct Prefs {
     awake: bool,
     desktop: bool,
     lock_screen: bool,
+    backdrop: Backdrop,
     lock_displays: Option<Vec<String>>,
     tilt: bool,
     expanded: bool,
@@ -97,6 +110,7 @@ impl Default for Prefs {
             awake: false,
             desktop: false,
             lock_screen: true,
+            backdrop: Backdrop::AlbumArt,
             lock_displays: None,
             tilt: true,
             expanded: false,
@@ -322,6 +336,29 @@ fn pill(ui: &Ui, r: Rect, name: &str, icon: &str, label: &str, bright: bool) -> 
     }
     b.on_hover_text(name).clicked()
 }
+fn switch(ui: &mut Ui, on: &mut bool, label: &str, tint: Color32) -> bool {
+    let (r, mut response) = ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, *on, label));
+    let phase = ui.ctx().animate_bool(response.id, *on);
+    let p = ui.painter();
+    text(p, r.left_center(), label, FontId::proportional(14.5), W);
+    let track = center(r.right() - 18., r.center().y, 36., 21.);
+    p.rect_filled(track, 11, alpha(W, 0.22).lerp_to_gamma(tint, phase));
+    if response.has_focus() || response.hovered() {
+        p.rect_stroke(
+            track.expand(2.),
+            13,
+            Stroke::new(1_f32, alpha(W, 0.62)),
+            StrokeKind::Outside,
+        );
+    }
+    p.circle_filled(track.center() + vec2(15. * phase - 7.5, 0.), 8.5, W);
+    response.on_hover_cursor(CursorIcon::PointingHand).changed()
+}
 fn status_color(status: &str) -> Color32 {
     unpack(match status {
         "Synced" | "Playing" | "Ready" => 0x69d482,
@@ -446,7 +483,7 @@ impl App {
         }
     }
 
-    fn menu(&self) {
+    fn menu_text(&self) -> String {
         let mut menu = String::from("01Open Verse\n02");
         menu.push_str(if self.prefs.desktop {
             "Hide overlay"
@@ -465,7 +502,23 @@ impl App {
         } else {
             "\n06Show lyrics on the Lock Screen"
         });
-        menu.push('\n');
+        menu.push_str(if self.full {
+            "\n07Exit Full Screen"
+        } else {
+            "\n07Enter Full Screen"
+        });
+        menu.push_str("\n\n00Full Screen & Lock Screen");
+        for (tag, mode, label) in BACKDROPS {
+            let check = if self.prefs.backdrop == mode {
+                "✓ "
+            } else {
+                ""
+            };
+            menu.push_str(&format!("\n{tag:02}{check}{label}"));
+        }
+        if self.prefs.pins.contains(&true) {
+            menu.push('\n');
+        }
         for (i, s) in NAMES.iter().enumerate() {
             if self.prefs.pins[i] {
                 menu.push_str(&format!(
@@ -477,18 +530,64 @@ impl App {
             }
         }
         menu.push_str("\n\n05Quit Verse");
-        unsafe { song::menu_set(CString::new(menu).unwrap().as_ptr()) }
+        menu
+    }
+    fn menu(&self) {
+        unsafe { song::menu_set(CString::new(self.menu_text()).unwrap().as_ptr()) }
+    }
+    fn wants_art(&self) -> bool {
+        self.prefs.auto
+            || (self.prefs.backdrop == Backdrop::AlbumArt && (self.full || self.prefs.lock_screen))
+    }
+    fn handle_menu(&mut self, ctx: &Context, choice: i32) {
+        match choice {
+            0 => (),
+            2 => self.prefs.desktop = !self.prefs.desktop,
+            1 | 3 | 7 => {
+                if choice == 7 {
+                    self.full = !self.full;
+                    self.tab = 0;
+                } else if choice == 3 {
+                    self.tab = 1;
+                }
+                ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(ViewportCommand::Focus);
+            }
+            4 => self.prefs.awake = !self.prefs.awake,
+            5 => ctx.send_viewport_cmd(ViewportCommand::Close),
+            6 => self.prefs.lock_screen = !self.prefs.lock_screen,
+            n @ 10..=28 => {
+                self.prefs.style = (n - 10) as usize;
+                self.browse = self.prefs.style;
+                self.top = true
+            }
+            _ => {
+                if let Some(&(_, mode, _)) = BACKDROPS.iter().find(|(tag, _, _)| *tag == choice) {
+                    self.prefs.backdrop = mode;
+                }
+            }
+        }
     }
     fn advance(&mut self, by: usize) {
         self.browse = (self.browse + by) % 19;
         self.top = true
     }
     fn current(&self) -> f32 {
-        self.player.pos - self.prefs.delay
+        self.player.pos - self.prefs.delay + if self.player.demo { 0. } else { 0.18 }
     }
     fn preview(&mut self, ui: &Ui, p: &Painter, r: Rect) {
+        if self.player.can_retry_lyrics() {
+            let panel = Rect::from_center_size(r.center(), vec2(r.width(), 174.));
+            let message = Rect::from_min_max(panel.min, panel.max - vec2(0., 56.));
+            self.playback(p, message, self.browse, self.full);
+            let retry = center(panel.center().x, panel.bottom() - 21., 142., 42.);
+            if pill(ui, retry, "Retry lyrics", "", "Retry lyrics", true) {
+                self.player.find_lyrics();
+            }
+            return;
+        }
         if self.player.online || self.player.active.is_none() || !self.player.lines.is_empty() {
-            self.playback(p, r, self.browse);
+            self.playback(p, r, self.browse, self.full);
             return;
         }
         let c = r.center();
@@ -515,9 +614,9 @@ impl App {
             self.player.find_lyrics();
         }
     }
-    fn playback(&self, p: &Painter, r: Rect, id: usize) {
+    fn playback(&self, p: &Painter, r: Rect, id: usize, large: bool) {
         if !self.player.demo {
-            self.scene(p, r, id, false);
+            self.scene_at(p, r, id, false, self.current(), large);
             return;
         }
         let phase = self.current().rem_euclid(song::DEMO_LOOP);
@@ -532,16 +631,18 @@ impl App {
             }
             at = at.min(self.player.lines[first + 1].end);
         }
-        self.scene_at(&layer, r, id, false, at);
+        self.scene_at(&layer, r, id, false, at, large);
     }
 
     fn scene(&self, p: &Painter, r: Rect, id: usize, sample: bool) {
-        let at = self.current() + if self.player.demo { 0. } else { 0.18 };
-        self.scene_at(p, r, id, sample, at)
+        self.scene_at(p, r, id, sample, self.current(), false)
     }
 
-    fn scene_at(&self, p: &Painter, r: Rect, id: usize, sample: bool, mut time: f32) {
+    fn scene_at(&self, p: &Painter, r: Rect, id: usize, sample: bool, mut time: f32, large: bool) {
         let mut prefs = self.prefs.clone();
+        if large && prefs.backdrop != Backdrop::Classic {
+            prefs.scale = (prefs.scale * 1.25).min(1.6);
+        }
         let mut who = &self.player;
         let glance = id == 12
             && who
@@ -561,7 +662,12 @@ impl App {
         {
             if p.ctx().viewport_id() == ViewportId::ROOT {
                 let c = r.center();
-                let heading = p.layout(who.title.clone(), bold(25.), W, r.width() * 0.75);
+                let mut title =
+                    text::LayoutJob::simple(who.title.clone(), bold(25.), W, r.width() * 0.75);
+                if who.lines.is_empty() {
+                    title.wrap.max_rows = 2;
+                }
+                let heading = p.layout_job(title);
                 let note = if who.lines.is_empty() {
                     who.note.clone()
                 } else if let Some(next) = paused_gap {
@@ -602,7 +708,7 @@ impl App {
             time = who.lines[n].start + 1.23;
             prefs.scale = 1.;
             if prefs.auto
-                && let Some(color) = self.player.accent
+                && let Some(color) = self.player.accent()
             {
                 prefs.colors[0] = unpack(color);
             }
@@ -632,6 +738,39 @@ impl App {
             capture: self.shot.is_some(),
         }
         .draw()
+    }
+    fn full_screen(&mut self, ui: &mut Ui) {
+        let r = ui.max_rect();
+        self.screen_background(ui.painter(), r, false);
+        let inset = if self.prefs.backdrop == Backdrop::Classic {
+            Vec2::splat(52.)
+        } else {
+            r.size() * vec2(0.025, 0.045)
+        };
+        self.preview(ui, ui.painter(), r.shrink2(inset));
+        let close = center(r.right() - 75., 55., 100., 36.);
+        let show_controls = ui.input(|i| {
+            i.pointer.time_since_last_movement() < 2.
+                || i.pointer.hover_pos().is_some_and(|p| close.contains(p))
+                || i.key_pressed(Key::Tab)
+        }) || ui
+            .memory(|m| m.has_focus(ui.make_persistent_id("Exit full screen")));
+        if show_controls && pill(ui, close, "Exit full screen", "expand", "Close", false) {
+            self.full = false
+        }
+    }
+    fn screen_background(&self, p: &Painter, r: Rect, locked: bool) {
+        let cover = match self.prefs.backdrop {
+            Backdrop::Classic => {
+                if !locked {
+                    self.background(p, r, self.browse, true);
+                }
+                return;
+            }
+            Backdrop::Black => None,
+            Backdrop::AlbumArt => self.player.cover_texture(p.ctx()),
+        };
+        sky::backdrop(p, r, cover, locked);
     }
     fn background(&self, p: &Painter, r: Rect, id: usize, hero: bool) {
         let texture = self.sky[id].get_or_init(|| sky::sky(p.ctx(), id));
@@ -1067,145 +1206,192 @@ impl App {
     fn player_panel(&mut self, ui: &mut Ui, i: usize) {
         let player = &mut self.player;
         let name = song::PLAYERS[i];
-        let state = player.status(i);
-        let active = player.active == Some(i);
-        let connected = matches!(
-            state,
-            "Ready" | "Playing" | "Synced" | "Paused" | "No song title" | "No playback time"
-        );
-        let opened = connected || matches!(state, "Allow Automation" | "No response");
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 46.), Sense::hover());
-        let p = ui.painter();
-        player_icon(p, r.left_center() + vec2(19., 0.), i, 34.);
-        text(p, r.left_center() + vec2(53., -9.), name, bold(18.), W);
-        p.circle_filled(r.left_center() + vec2(58., 12.), 4.5, status_color(state));
-        text(
-            p,
-            r.left_center() + vec2(69., 12.),
-            state,
-            FontId::proportional(14.),
-            alpha(W, 0.8),
-        );
-        let check = |ui: &mut Ui, ok: bool, label: String| {
-            ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(18., 18.), Sense::hover());
-                let p = ui.painter();
-                if ok {
-                    p.circle_filled(r.center(), 8.5, status_color("Synced"));
-                    glyph(p, r.center(), "check", 10., unpack(0x183b23));
-                } else {
-                    p.circle_stroke(r.center(), 7., Stroke::new(1.4_f32, alpha(W, 0.45)));
-                }
-                ui.label(RichText::new(label).size(14.5).color(if ok {
-                    W
-                } else {
-                    alpha(W, 0.76)
-                }));
-            });
+        let state = match player.status(i) {
+            "Synced" => "Playing",
+            state => state,
         };
-        check(
-            ui,
-            opened,
-            if opened {
-                format!("{name} is open")
-            } else {
-                format!("Open {name} on this Mac")
-            },
+        let active = player.active == Some(i);
+        let synced = active && !player.lines.is_empty();
+        let tint = if i == 0 {
+            unpack(0x50df92)
+        } else {
+            unpack(0xff8098)
+        };
+        ui.spacing_mut().item_spacing = vec2(10., 8.);
+        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
+        ui.visuals_mut().widgets.inactive.weak_bg_fill = alpha(W, 0.09);
+        ui.visuals_mut().widgets.inactive.corner_radius = 10.into();
+
+        let (_, header) = ui.allocate_space(vec2(ui.available_width(), 34.));
+        let p = ui.painter();
+        player_icon(p, header.left_center() + vec2(17., 0.), i, 34.);
+        text(p, header.left_center() + vec2(45., 0.), name, bold(18.), W);
+        let color = status_color(state);
+        let label = p.layout_no_wrap(state.into(), bold(12.), color);
+        let badge = Rect::from_center_size(
+            header.right_center() - vec2(label.size().x * 0.5 + 17., 0.),
+            vec2(label.size().x + 34., 24.),
         );
-        check(
-            ui,
-            connected,
-            if connected {
-                "Verse can read what’s playing"
-            } else {
-                "Allow Automation in macOS"
-            }
-            .into(),
+        p.rect_filled(badge, 12, alpha(color, 0.12));
+        p.circle_filled(badge.left_center() + vec2(13., 0.), 3.5, color);
+        p.galley(
+            badge.left_center() + vec2(22., -label.size().y * 0.5),
+            label,
+            color,
         );
-        check(
-            ui,
-            active,
-            if active {
-                player.title.clone()
-            } else if state == "Paused" {
-                "Paused in this player".into()
-            } else {
-                format!("Play a song in {name}")
-            },
-        );
+        ui.add_space(5.);
+
         if active {
-            check(
-                ui,
-                !player.lines.is_empty(),
-                if !player.lines.is_empty() {
-                    "Lyrics found and timed".into()
-                } else {
-                    player.note.clone()
-                },
-            );
+            Frame::new()
+                .fill(alpha(W, 0.065))
+                .corner_radius(15)
+                .inner_margin(12.)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let (_, art) = ui.allocate_space(Vec2::splat(56.));
+                        let p = ui.painter();
+                        if let Some(cover) = player.cover_texture(ui.ctx()) {
+                            let ratio = cover.size_vec2();
+                            let uv = Rect::from_center_size(
+                                pos2(0.5, 0.5),
+                                Vec2::splat(ratio.min_elem()) / ratio,
+                            );
+                            p.add(
+                                epaint::RectShape::filled(art, 9, W).with_texture(cover.id(), uv),
+                            );
+                        } else {
+                            p.rect_filled(art, 9, alpha(tint, 0.13));
+                            glyph(p, art.center(), "wave", 26., tint);
+                        }
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.;
+                            let (song, artist) = player.track_details();
+                            ui.add(Label::new(RichText::new(song).font(bold(16.))).truncate());
+                            if !artist.is_empty() {
+                                ui.add(
+                                    Label::new(
+                                        RichText::new(artist).size(13.5).color(alpha(W, 0.74)),
+                                    )
+                                    .truncate(),
+                                );
+                            }
+                            if synced {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 5.;
+                                    let green = status_color("Synced");
+                                    let (_, check) = ui.allocate_space(Vec2::splat(13.));
+                                    ui.painter().circle_filled(check.center(), 6.5, green);
+                                    glyph(ui.painter(), check.center(), "check", 8., BG);
+                                    ui.label(RichText::new("Lyrics synced").size(12.).color(green));
+                                });
+                            }
+                        });
+                    });
+                    if !synced {
+                        ui.label(RichText::new(&player.note).size(13.).color(alpha(W, 0.8)));
+                        if player.can_retry_lyrics() && ui.link("Retry lyrics").clicked() {
+                            player.find_lyrics();
+                        }
+                    }
+                });
+        } else {
+            let help = match state {
+                "Allow Automation" | "No response" => {
+                    "Check that Verse can read playback in macOS Automation settings."
+                }
+                "Not installed" => "Install the desktop app to connect this player.",
+                "Connecting…" => "Waiting for the player to respond…",
+                "Closed" => "Open the player to follow its lyrics.",
+                "No song title" | "No playback time" => {
+                    "Waiting for the player to share track details."
+                }
+                _ => "Play a song in this app to see its synced lyrics.",
+            };
+            ui.label(RichText::new(help).color(alpha(W, 0.8)));
+            if matches!(state, "Allow Automation" | "No response")
+                && ui.button("Open Automation settings").clicked()
+            {
+                let _ = std::process::Command::new("/usr/bin/open")
+                    .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+                    .spawn();
+            }
+            if state == "Closed" && ui.button(format!("Open {name}")).clicked() {
+                player.open_player(i)
+            }
         }
-        if matches!(state, "Allow Automation" | "No response")
-            && ui.button("Open Automation settings").clicked()
-        {
-            let _ = std::process::Command::new("/usr/bin/open")
-                .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
-                .spawn();
-        }
-        if state == "Closed" && ui.button(format!("Open {name}")).clicked() {
-            player.open_player(i)
-        }
-        Self::lyrics_setting(ui, player);
+
+        ui.add_space(2.);
+        Self::lyrics_setting(ui, player, tint);
         ui.separator();
         let prefs = &mut self.prefs;
-        Frame::new()
-            .fill(alpha(W, 0.07))
-            .corner_radius(16)
-            .inner_margin(12.)
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.button("− 0.1").clicked() {
-                        prefs.delay = change_delay(prefs.delay, -1.)
-                    }
-                    let (r, _) = ui.allocate_exact_size(vec2(126., 30.), Sense::hover());
-                    let value = if prefs.delay == 0. {
-                        "0 s".into()
-                    } else {
-                        format!("{:+.1} s", prefs.delay)
-                    };
-                    ui.painter()
-                        .text(r.center(), Align2::CENTER_CENTER, value, bold(22.), W);
-                    if ui.button("+ 0.1").clicked() {
-                        prefs.delay = change_delay(prefs.delay, 1.)
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut prefs.keep, "Keep for every song");
-                    if ui.button("Reset").clicked() {
-                        prefs.delay = 0.
-                    }
-                });
-            });
         ui.horizontal(|ui| {
-            if ui.button("Playback and files").clicked() {
-                self.tab = 1
-            }
-            if ui.button("Disconnect").clicked() {
-                let mut enabled = player.enabled;
-                enabled[i] = false;
-                player.connect(enabled);
-                self.tab = 0;
-            }
+            ui.label(RichText::new("Lyric timing").font(bold(15.)));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui
+                    .add_enabled(
+                        prefs.delay != 0.,
+                        Button::new(RichText::new("Reset").size(13.).color(tint)).frame(false),
+                    )
+                    .clicked()
+                {
+                    prefs.delay = 0.;
+                }
+            });
         });
+        let (_, row) = ui.allocate_space(vec2(ui.available_width(), 36.));
+        let value = if prefs.delay == 0. {
+            "0.0 s".into()
+        } else {
+            format!("{:+.1} s", prefs.delay)
+        };
+        ui.painter()
+            .text(row.center(), Align2::CENTER_CENTER, value, bold(23.), W);
+        for (dir, label, hint) in [
+            (-1., "− 0.1 s", "Show lyrics earlier"),
+            (1., "+ 0.1 s", "Show lyrics later"),
+        ] {
+            let x = row.center().x + dir * (row.width() * 0.5 - 39.);
+            if ui
+                .put(
+                    center(x, row.center().y, 78., row.height()),
+                    Button::new(label),
+                )
+                .on_hover_text(hint)
+                .clicked()
+            {
+                prefs.delay = change_delay(prefs.delay, dir);
+            }
+        }
+        ui.add_space(2.);
+        switch(ui, &mut prefs.keep, "Keep for every song", tint);
+        ui.add_space(6.);
+        let (_, actions) = ui.allocate_space(vec2(ui.available_width(), 38.));
+        let main = Rect::from_min_max(actions.min, actions.right_bottom() - vec2(124., 0.));
+        if pill(
+            ui,
+            main,
+            "Playback and files",
+            "",
+            "Playback and files",
+            true,
+        ) {
+            self.tab = 1;
+        }
+        let end = Rect::from_min_max(actions.right_top() - vec2(114., 0.), actions.max);
+        if pill(ui, end, "Disconnect", "", "Disconnect", false) {
+            let mut enabled = player.enabled;
+            enabled[i] = false;
+            player.connect(enabled);
+            self.tab = 0;
+        }
     }
 
-    fn lyrics_setting(ui: &mut Ui, player: &mut Player) {
-        if ui
-            .checkbox(&mut player.online, "Find timed lyrics automatically")
-            .changed()
-        {
+    fn lyrics_setting(ui: &mut Ui, player: &mut Player, tint: Color32) {
+        if switch(ui, &mut player.online, "Automatic lyrics", tint) {
             player.find_lyrics()
         }
-        ui.small("When enabled, LRCLIB receives the song title and artist. Local LRC files take priority.");
+        ui.label(RichText::new("Verse checks local LRC files first. When enabled, it sends the title and artist to LRCLIB.").size(12.5).color(alpha(W, 0.66)));
     }
     fn settings(&mut self, ctx: &Context, previous_tab: usize) {
         let tab = self.tab;
@@ -1243,7 +1429,7 @@ impl App {
             .show(ctx, |ui| {
                 let width = match tab {
                     1 => 352.,
-                    6 | 7 => 300.,
+                    6 | 7 => 316.,
                     _ => 288.,
                 };
                 ui.set_width(width);
@@ -1321,7 +1507,7 @@ impl App {
             {
                 player.note = format!("Could not open Automation settings. {error}");
             }
-            Self::lyrics_setting(ui, player);
+            Self::lyrics_setting(ui, player, status_color("Synced"));
             ui.separator();
             ui.label(RichText::new(&player.title).font(bold(16.)));
             if !player.note.is_empty() {
@@ -1366,11 +1552,7 @@ impl App {
                         prefs.delay = 0.
                     }
                 }
-                if player.follow
-                    && player.online
-                    && player.lines.is_empty()
-                    && ui.button("Retry").clicked()
-                {
+                if player.can_retry_lyrics() && ui.button("Retry").clicked() {
                     player.find_lyrics()
                 }
             });
@@ -1392,6 +1574,17 @@ impl App {
             ui.checkbox(&mut prefs.desktop, "Show lyrics while unlocked");
         } else if tab == 4 {
             ui.strong(format!("Selected style    {}", NAMES[prefs.style]));
+            ui.separator();
+            ui.strong("Full Screen & Lock Screen");
+            for (_, mode, label) in BACKDROPS {
+                ui.radio_value(&mut prefs.backdrop, mode, label);
+            }
+            ui.small(match prefs.backdrop {
+                Backdrop::AlbumArt => "Uses black if artwork is missing. Spotify covers come from Spotify’s image server.",
+                Backdrop::Black => "Show large lyrics on black.",
+                Backdrop::Classic => "Keep the style gradient in full screen and the Mac wallpaper when locked.",
+            });
+            ui.separator();
             #[cfg(target_os = "macos")]
             lock::settings(ui, prefs);
             ui.checkbox(&mut prefs.desktop, "Show lyrics while unlocked");
@@ -1443,7 +1636,7 @@ impl App {
                 }
             }
         } else {
-            ui.checkbox(&mut prefs.auto, "Match album artwork");
+            ui.checkbox(&mut prefs.auto, "Match text color to album art");
             ui.small("Uses local covers or artwork from Music. With Spotify, Verse fetches the cover from Spotify’s image server.");
             ui.separator();
             for (i, s) in ["Lyric text", "Highlight", "Secondary text"]
@@ -1506,7 +1699,7 @@ impl App {
                 11 if self.prefs.expanded => r,
                 _ => Rect::from_center_size(r.center(), r.size() * 0.75),
             };
-            self.playback(&p, stage, self.prefs.style);
+            self.playback(&p, stage, self.prefs.style, false);
             ctx.request_repaint();
         });
     }
@@ -1517,7 +1710,14 @@ impl eframe::App for App {
     }
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         let old = self.prefs.clone();
+        let wanted_art = self.wants_art();
+        let was_full = self.full;
+        // The macOS green button and Control-Command-F also change full screen.
+        self.full = ctx.input(|i| i.viewport().fullscreen).unwrap_or(self.full);
         let full = self.full;
+        if full && !was_full {
+            self.tab = 0;
+        }
         let previous_tab = self.tab;
         #[cfg(target_os = "macos")]
         let session = if self.shot.is_none() {
@@ -1540,7 +1740,7 @@ impl eframe::App for App {
             #[cfg(target_os = "macos")]
             if session != 0 {
                 if new_track {
-                    self.player.match_artwork(self.prefs.auto);
+                    self.player.match_artwork(self.wants_art());
                 }
                 lock::render(self, ctx, session);
                 return;
@@ -1560,27 +1760,7 @@ impl eframe::App for App {
                     self.prefs.delay = 0.;
                 }
             }
-            match unsafe { song::selection() } {
-                1 => {
-                    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(ViewportCommand::Focus);
-                }
-                2 => self.prefs.desktop = !self.prefs.desktop,
-                3 => {
-                    self.tab = 1;
-                    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(ViewportCommand::Focus);
-                }
-                4 => self.prefs.awake = !self.prefs.awake,
-                5 => ctx.send_viewport_cmd(ViewportCommand::Close),
-                6 => self.prefs.lock_screen = !self.prefs.lock_screen,
-                n @ 10..=28 => {
-                    self.prefs.style = (n - 10) as usize;
-                    self.browse = self.prefs.style;
-                    self.top = true
-                }
-                _ => (),
-            }
+            self.handle_menu(ctx, unsafe { song::selection() });
         } else {
             self.player.pos = self.frame as f32 / 80.
         }
@@ -1615,24 +1795,12 @@ impl eframe::App for App {
                 if !self.full {
                     self.gallery(ui)
                 } else {
-                    let r = ui.max_rect();
-                    self.background(ui.painter(), r, self.browse, true);
-                    self.preview(ui, ui.painter(), r.shrink(52.));
-                    if pill(
-                        ui,
-                        center(r.right() - 75., 55., 100., 36.),
-                        "Exit full screen",
-                        "expand",
-                        "Close",
-                        false,
-                    ) {
-                        self.full = false
-                    }
+                    self.full_screen(ui);
                 }
             });
         self.settings(ctx, previous_tab);
-        if self.shot.is_none() && (new_track || old.auto != self.prefs.auto) {
-            self.player.match_artwork(self.prefs.auto);
+        if self.shot.is_none() && (new_track || wanted_art != self.wants_art()) {
+            self.player.match_artwork(self.wants_art());
         }
         self.prefs.players = self.player.enabled;
         self.prefs.online = self.player.online;
@@ -1640,12 +1808,15 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.full))
         }
         if self.prefs.desktop
+            && !self.full
             && (!self.player.follow || (self.player.playing && !self.player.lines.is_empty()))
         {
             self.draw_overlay(ctx)
         }
-        if self.shot.is_none() && old != self.prefs {
+        if self.shot.is_none() && (old != self.prefs || was_full != self.full) {
             self.menu();
+        }
+        if self.shot.is_none() && old != self.prefs {
             let data = CString::new(serde_json::to_string(&self.prefs).unwrap()).unwrap();
             unsafe {
                 song::preferences(data.as_ptr());
@@ -1717,7 +1888,7 @@ fn preview_loops_are_separate_from_song_playback() {
     let mut frame = |at| {
         app.player.pos = at;
         let out = ctx.run(RawInput::default(), |ctx| {
-            app.playback(&ctx.layer_painter(LayerId::background()), hero, 3);
+            app.playback(&ctx.layer_painter(LayerId::background()), hero, 3, false);
         });
         stack_words(&app, &ctx, &out.shapes, false).pop().unwrap().0
     };
@@ -1728,7 +1899,7 @@ fn preview_loops_are_separate_from_song_playback() {
         for phase in [0.12, 3.78] {
             app.player.pos = phase;
             let out = ctx.run(RawInput::default(), |ctx| {
-                app.playback(&ctx.layer_painter(LayerId::background()), hero, id);
+                app.playback(&ctx.layer_painter(LayerId::background()), hero, id, false);
             });
             let words = stack_words(&app, &ctx, &out.shapes, false);
             if phase < 0.2 {
@@ -1918,6 +2089,7 @@ fn stacks_flow_across_lines_and_clear_after_a_break() {
                 id,
                 false,
                 at,
+                false,
             );
         });
         stack_words(&app, &ctx, &out.shapes, false)
@@ -2203,6 +2375,7 @@ fn a_paused_gap_shows_when_the_next_line_starts() {
                 2,
                 false,
                 at,
+                false,
             );
         });
         out.shapes
@@ -2247,4 +2420,58 @@ fn live_lead_and_custom_delay_move_the_same_word_boundary() {
     assert_eq!(words(3.25, 0.3), 1);
     assert_eq!(words(4.25, 0.3), 2);
     assert_eq!(words(5.8, 0.3), 0);
+}
+
+#[test]
+fn screen_menu_changes_backdrops_without_changing_lyrics_or_overlay() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, Some("test.png".into()));
+    app.prefs = serde_json::from_str(r#"{"style":2,"desktop":true,"scale":0.9}"#).unwrap();
+    assert_eq!(app.prefs.backdrop, Backdrop::AlbumArt);
+    app.player.pos = 12.3;
+    app.handle_menu(&ctx, 7);
+    assert!(app.full && app.menu_text().contains("07Exit Full Screen"));
+    for (tag, mode, label) in BACKDROPS {
+        app.handle_menu(&ctx, tag);
+        assert!(app.menu_text().contains(&format!("{tag:02}✓ {label}")));
+        let saved = serde_json::to_string(&app.prefs).unwrap();
+        let prefs: Prefs = serde_json::from_str(&saved).unwrap();
+        assert_eq!(prefs.backdrop, mode);
+        assert_eq!(app.wants_art(), mode == Backdrop::AlbumArt);
+        assert!(prefs.desktop && prefs.lock_screen && !prefs.auto);
+        assert_eq!((prefs.style, prefs.scale, app.player.pos), (2, 0.9, 12.3));
+    }
+    app.handle_menu(&ctx, 7);
+    assert!(!app.full && app.menu_text().contains("07Enter Full Screen"));
+    app.handle_menu(&ctx, 8);
+    app.handle_menu(&ctx, 6);
+    assert!(!app.wants_art());
+    app.prefs.auto = true;
+    assert!(app.wants_art());
+}
+
+#[test]
+fn full_screen_and_lock_use_larger_type_without_resizing_the_gallery() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, Some("test.png".into()));
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(1440., 900.));
+    app.player.demo = false;
+    app.player.lines = vec![song::Line::demo(0., "Home")];
+    app.player.pos = 0.5;
+    let height = |large| {
+        let out = ctx.run(
+            RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ctx| {
+                app.playback(&ctx.layer_painter(LayerId::background()), screen, 0, large);
+            },
+        );
+        stack_words(&app, &ctx, &out.shapes, false)[0].1.height()
+    };
+    let standard = height(false);
+    assert!(height(true) > standard * 1.2);
+    assert_eq!(height(false), standard);
+    assert_eq!(app.prefs.scale, 1.);
 }

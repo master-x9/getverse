@@ -43,7 +43,7 @@
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <a class="release" href="https://github.com/master-x9/getverse/releases/latest"><b>Verse 0.2.2</b>Smoother lyric transitions</a>
+      <a class="release" href="https://github.com/master-x9/getverse/releases/latest"><b>Verse 0.2.3</b>Album art backgrounds</a>
       <h1 id="title">Verse</h1>
       <h2>Animated lyrics for Mac</h2>
       <p>Follow each word as it’s sung, on your Lock Screen or over your desktop.</p>
@@ -66,12 +66,12 @@
     <section id="window" class="feature">
       <div class="label">The app</div>
       <h2>Find your style.<br>Make it yours.</h2>
-      <p>Browse the gallery as your song plays. Try a different typeface, adjust the size in 1% steps, or match the words to your album artwork.</p>
+      <p>Browse the gallery as your song plays. In full screen or on your Lock Screen, see larger lyrics over dimmed album art or a solid black background.</p>
       <img src="gallery.jpg" alt="Verse gallery showing the Ship style, typography controls, player connections and style thumbnails" width="1800" height="1129" loading="lazy">
       <ol class="features">
         <li><h3>Connect music</h3>Follow Spotify or Apple Music, or drop in a local recording.</li>
         <li><h3>Pick a style</h3>Browse with the arrow keys and press Return to select.</li>
-        <li><h3>Choose a display</h3>Show the words on your Lock Screen or while you work.</li>
+        <li><h3>Choose a background</h3>Click the waveform in your menu bar to switch between Dimmed Album Art, Solid Black and Classic.</li>
       </ol>
     </section>
     <section id="styles" class="feature">
@@ -123,7 +123,13 @@
           <p>The option lasts about an hour. If it’s missing, try opening Verse again. Once approved, open Verse normally from Applications. <a href="https://support.apple.com/en-us/102445">Read Apple’s guide</a>.</p>
         </details>
         <details><summary>Where do lyrics come from?</summary>
-          <p>Automatic lookup sends the song title and artist to LRCLIB. Switch it off under Playback for local lyrics only. Verse can now match songs with small differences in track length when the title and artist match exactly. If lyrics are still missing, choose Retry in Playback or drop in a timed .lrc file while the song plays. Verse estimates word timing for files that only mark whole lines.</p>
+          <p>Verse checks for a local LRC file first. Automatic lookup sends the song title and artist to LRCLIB. Switch it off under Playback for local lyrics only. Verse estimates word timing for files that only mark whole lines.</p>
+        </details>
+        <details><summary>Why does Spotify show lyrics when Verse can’t find them?</summary>
+          <p>Spotify shares playback details with Verse but keeps its lyrics in Spotify. LRCLIB may lack a timed match. If the connection fails, Verse retries up to three times. You can also choose <strong>Retry lyrics</strong> in the gallery or player panel, or drop in a matching .lrc file while the song plays.</p>
+        </details>
+        <details><summary>How do I change the full screen and Lock Screen background?</summary>
+          <p>Click the Verse waveform in the menu bar. <strong>Dimmed Album Art</strong> shows the cover behind the lyrics and falls back to black when no cover is available. Verse can fetch Spotify covers from i.scdn.co. Choose <strong>Solid Black</strong> for a plain background or <strong>Classic</strong> for a gradient in full screen and your wallpaper on the Lock Screen.</p>
         </details>
         <details><summary>Can I try it offline?</summary>
           <p>Yes. Verse opens with a silent demo. Try the <a href="https://github.com/master-x9/getverse/blob/main/app/examples/Paper%20Boats.lrc">Paper Boats sample</a> or drop in matching files such as Song.m4a and Song.lrc.</p>
@@ -132,7 +138,7 @@
           <p>Verse uses preset places and walking routes. It can request map images and directions from Apple Maps without sending your location or lyrics. A drawn map appears offline.</p>
         </details>
         <details><summary>Who can see lyrics on my Lock Screen?</summary>
-          <p>Anyone nearby can read them while a track or timed file is playing. This option starts on for the main display. Turn it off under Lock Screen or in the menu bar. Support is experimental and can vary by macOS version.</p>
+          <p>Anyone nearby can see the lyrics and selected artwork during playback. This option starts on for the main display. Turn it off under Lock Screen or in the menu bar. Support is experimental and can vary by macOS version.</p>
         </details>
         <details><summary>Is Verse free?</summary><p>Yes. The app and this website are open source under the <a href="https://github.com/master-x9/getverse/blob/main/LICENSE">MIT license</a>.</p></details>
       </div>

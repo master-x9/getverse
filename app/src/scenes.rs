@@ -252,7 +252,7 @@ impl Scene<'_> {
         let (k, _) = line.progress(self.time);
         let accent = if self.prefs.auto {
             self.player
-                .accent
+                .accent()
                 .map(unpack)
                 .unwrap_or(self.prefs.colors[0])
         } else {

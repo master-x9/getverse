@@ -51,13 +51,16 @@ Drop a matching pair like `Song.m4a` and `Song.lrc` into Verse. It reads both li
 
 Each style has its own two-line gallery preview. A playing track or timed file uses the full lyric timeline. Ship, Visual and both Fisheye styles keep recent words on screen between lines and fade out during instrumental breaks. Styles with symbols recognize words in English, Hindi and Hinglish.
 
+Use the **Verse waveform** in the menu bar to enter full screen and choose the background for both full screen and the Lock Screen. **Dimmed Album Art** and **Solid Black** enlarge the lyrics. Missing covers fall back to black. **Classic** restores the gradient in full screen and transparent lyrics when locked. These choices also appear in **Lock Screen** settings.
+
 Use **Playback** to shift the lyrics in 0.1-second steps. Press <kbd>Space</kbd> in the gallery to pause or resume. **Playback → Style demo** brings back the silent preview.
 
 ## Privacy and compatibility
 
-- **Lock Screen** starts enabled for the primary display. Anyone nearby can read the lyrics. Disable it in the menu bar or Lock Screen settings. This feature uses private macOS window APIs and may stop working across OS updates.
+- **Lock Screen** starts enabled for the primary display. Anyone nearby can see the lyrics and selected artwork. The background spans the middle of the display, leaving room for the clock and sign-in controls. Disable it in the menu bar or Lock Screen settings. This feature uses private macOS window APIs and may stop working across OS updates.
 - **Automatic lyrics** sends the title and artist of connected tracks to [LRCLIB](https://lrclib.net/) when local lyrics are missing. Turn it off in Playback before connecting for local lyrics only.
-- **Artwork matching** is optional. It can fetch Spotify covers from `i.scdn.co`.
+- Spotify shares playback details with Verse but keeps its lyrics in Spotify. Verse retries temporary LRCLIB failures up to three times. Choose **Retry lyrics** in the gallery or player panel to try again. If LRCLIB has no timed match, open a matching LRC file.
+- **Dimmed Album Art** is the default. It and the optional text color matching setting can fetch Spotify covers from `i.scdn.co`. Verse keeps the current cover in memory.
 - **Map scenes** can request snapshots of seven preset places and walking directions for ten preset routes in San Francisco. Verse sends only preset coordinates to Apple Maps, without your lyrics or location. A drawn map appears offline.
 
 ## Build from source

@@ -1179,7 +1179,7 @@ impl Scene<'_> {
                 );
             }
             Card => {
-                let accent = self.player.accent.map_or(unpack(0xf593bc), unpack);
+                let accent = self.player.accent().map_or(unpack(0xf593bc), unpack);
                 glass(p, r, 22. * u, unpack(0xf7f7f8));
                 card_gradient(p, r, accent, (self.clock() % 10000.) as f32);
                 let grey = unpack(0x4b4c51);
@@ -1311,7 +1311,7 @@ impl Scene<'_> {
                 );
             }
             Widget | Glance => {
-                let col = self.player.accent.map_or(unpack(0xe5b16c), unpack);
+                let col = self.player.accent().map_or(unpack(0xe5b16c), unpack);
                 glass(p, r, 22. * u, unpack(0x19191d));
                 pill(p, r, 22. * u, alpha(col, 0.21));
                 icon(25., 22., "music.note", 15., W);

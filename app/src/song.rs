@@ -1,3 +1,4 @@
+use eframe::egui::{Color32, ColorImage, Context, ImageData, TextureHandle, TextureOptions};
 use std::{
     ffi::{CStr, CString, c_char},
     io::Read,
@@ -21,9 +22,9 @@ unsafe extern "C" {
     pub fn awake(on: bool);
     pub fn overlay_pointer(x: *mut f32, y: *mut f32);
     pub fn preferences(data: *const c_char) -> *const c_char;
-    fn artwork(file: *const c_char) -> i32;
-    fn player_artwork(i: i32, url: *mut c_char, capacity: usize) -> i32;
-    fn artwork_bytes(bytes: *const u8, length: usize) -> i32;
+    fn artwork(file: *const c_char, out: *mut CoverBuffer) -> i32;
+    fn player_artwork(i: i32, url: *mut c_char, capacity: usize, out: *mut CoverBuffer) -> i32;
+    fn artwork_bytes(bytes: *const u8, length: usize, out: *mut CoverBuffer) -> i32;
 }
 #[cfg(not(target_os = "macos"))]
 mod fallback {
@@ -48,12 +49,49 @@ mod fallback {
     pub unsafe fn preferences(_: *const c_char) -> *const c_char {
         c"{}".as_ptr()
     }
-    pub unsafe fn artwork(_: *const c_char) -> i32 {
+    pub(super) unsafe fn artwork(_: *const c_char, _: *mut CoverBuffer) -> i32 {
         -1
     }
 }
 #[cfg(not(target_os = "macos"))]
 pub use fallback::*;
+
+#[repr(C)]
+struct CoverBuffer {
+    pixels: *mut u8,
+    width: usize,
+    height: usize,
+}
+
+struct Artwork {
+    color: i32,
+    image: ImageData,
+    texture: std::sync::OnceLock<TextureHandle>,
+}
+
+impl Artwork {
+    fn read(decode: impl FnOnce(*mut CoverBuffer) -> i32) -> Option<Self> {
+        // ImageIO writes premultiplied sRGB directly into Color32's RGBA storage.
+        const SIDE: usize = 1280;
+        let mut pixels = vec![Color32::TRANSPARENT; SIDE * SIDE];
+        let mut out = CoverBuffer {
+            pixels: pixels.as_mut_ptr().cast(),
+            width: SIDE,
+            height: SIDE,
+        };
+        let color = decode(&mut out);
+        let size = [out.width, out.height];
+        if color < 0 || size.iter().any(|n| !(1..=SIDE).contains(n)) {
+            return None;
+        }
+        pixels.truncate(out.width * out.height);
+        Some(Self {
+            color,
+            image: ColorImage::new(size, pixels).into(),
+            texture: Default::default(),
+        })
+    }
+}
 
 #[cfg(target_os = "macos")]
 fn spotify_image(url: &str) -> bool {
@@ -62,12 +100,14 @@ fn spotify_image(url: &str) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-fn live_cover(i: usize) -> Option<i32> {
+fn live_cover(i: usize) -> Option<Artwork> {
     let mut buf = [0u8; 512];
-    let value = unsafe { player_artwork(i as i32, buf.as_mut_ptr().cast(), buf.len()) };
+    let mut read =
+        |out| unsafe { player_artwork(i as i32, buf.as_mut_ptr().cast(), buf.len(), out) };
     if i == 1 {
-        return (value >= 0).then_some(value);
+        return Artwork::read(read);
     }
+    read(std::ptr::null_mut());
     // Spotify supplies a cover URL. Only its image service is allowed, without redirects.
     let url = CStr::from_bytes_until_nul(&buf).ok()?.to_str().ok()?;
     if !spotify_image(url) {
@@ -89,8 +129,9 @@ fn live_cover(i: usize) -> Option<i32> {
     if !response.status.success() {
         return None;
     }
-    let value = unsafe { artwork_bytes(response.stdout.as_ptr(), response.stdout.len()) };
-    (value >= 0).then_some(value)
+    Artwork::read(|out| unsafe {
+        artwork_bytes(response.stdout.as_ptr(), response.stdout.len(), out)
+    })
 }
 
 // Two demo lines with 200 ms of lead and 500 ms of release.
@@ -339,7 +380,21 @@ fn song_title(value: &str) -> &str {
     }
     value.trim()
 }
-fn matched_lyrics(data: &[u8], track: &Track) -> Result<Vec<Line>, String> {
+#[derive(Debug, PartialEq)]
+enum LyricsError {
+    Temporary(&'static str),
+    RateLimited(u64),
+    Final(&'static str),
+}
+type LyricsResult = Result<Vec<Line>, LyricsError>;
+
+// Dropping this state on a track change cancels both pending retries and late results.
+enum Lookup {
+    Fetching(usize, mpsc::Receiver<LyricsResult>),
+    Waiting(usize, Instant),
+}
+
+fn matched_lyrics(data: &[u8], track: &Track) -> LyricsResult {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Match {
@@ -348,8 +403,8 @@ fn matched_lyrics(data: &[u8], track: &Track) -> Result<Vec<Line>, String> {
         duration: f32,
         synced_lyrics: String,
     }
-    let list: Vec<serde_json::Value> =
-        serde_json::from_slice(data).map_err(|_| "Couldn’t read the lyrics response.")?;
+    let list: Vec<serde_json::Value> = serde_json::from_slice(data)
+        .map_err(|_| LyricsError::Temporary("Couldn’t read LRCLIB’s response."))?;
     let title = track.title.trim().to_lowercase();
     let artist = track.artist.trim().to_lowercase();
     let mut matches: Vec<_> = list
@@ -390,14 +445,49 @@ fn matched_lyrics(data: &[u8], track: &Track) -> Result<Vec<Line>, String> {
             Some(lines)
         })
         .find(|lines| !lines.is_empty())
-        .ok_or_else(|| "No timed lyrics found. You can open a matching LRC file.".into())
+        .ok_or(LyricsError::Final(
+            "No timed match on LRCLIB. Open a matching LRC file.",
+        ))
 }
-fn lookup(t: &Track) -> Result<Vec<Line>, String> {
-    let out = std::process::Command::new("/usr/bin/curl")
+
+fn lookup_error(exit: Option<i32>, status: &[u8]) -> LyricsError {
+    use LyricsError::*;
+    let mut fields = std::str::from_utf8(status)
+        .unwrap_or_default()
+        .split_whitespace();
+    let code = fields.next().and_then(|value| value.parse::<u16>().ok());
+    match (exit, code) {
+        (_, Some(429)) => RateLimited(
+            fields
+                .next()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(60)
+                .clamp(1, 86400),
+        ),
+        (_, Some(408 | 500..=599)) => Temporary("LRCLIB is temporarily unavailable."),
+        (_, Some(400..=499)) => Final("LRCLIB declined the request. You can open an LRC file."),
+        (Some(28), _) => Temporary("LRCLIB timed out."),
+        (Some(60), _) => Final("Couldn’t verify LRCLIB’s secure connection."),
+        (Some(63), _) => Final("The lyrics response was too large. Open an LRC file."),
+        _ => Temporary("Couldn’t connect to LRCLIB."),
+    }
+}
+
+fn lookup(t: &Track, retry: bool) -> LyricsResult {
+    let mut curl = std::process::Command::new("/usr/bin/curl");
+    curl.arg("-q");
+    if retry {
+        // A failed HTTP/2 stream can persist across connections on some networks.
+        curl.arg("--http1.1");
+    }
+    let out = curl
         .args([
-            "-q",
             "--fail",
             "--silent",
+            "--write-out",
+            "%{stderr}%{http_code} %header{retry-after}",
+            "--connect-timeout",
+            "5",
             "--max-time",
             "10",
             "--max-filesize",
@@ -412,9 +502,9 @@ fn lookup(t: &Track) -> Result<Vec<Line>, String> {
             "https://lrclib.net/api/search",
         ])
         .output()
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| LyricsError::Final("Couldn’t start the lyrics request."))?;
     if !out.status.success() {
-        return Err("Couldn’t reach LRCLIB. Retry or open a timed LRC file.".into());
+        return Err(lookup_error(out.status.code(), &out.stderr));
     }
     matched_lyrics(&out.stdout, t)
 }
@@ -447,7 +537,7 @@ pub struct Player {
     pub demo: bool,
     pub title: String,
     pub note: String,
-    pub accent: Option<i32>,
+    art: Option<Artwork>,
     last: Instant,
     pub enabled: [bool; 2],
     pub online: bool,
@@ -455,8 +545,9 @@ pub struct Player {
     pub active: Option<usize>,
     toggle_pending: Option<usize>,
     request: Option<mpsc::Receiver<[(Track, Instant); 2]>>,
-    lookup: Option<mpsc::Receiver<Result<Vec<Line>, String>>>,
-    cover: Option<mpsc::Receiver<Option<i32>>>,
+    lookup: Option<Lookup>,
+    limited_until: Option<Instant>,
+    cover: Option<mpsc::Receiver<Option<Artwork>>>,
     polled: Instant,
     rechecking: bool,
     folder: Option<PathBuf>,
@@ -492,8 +583,9 @@ impl Default for Player {
             active: None,
             toggle_pending: None,
             lookup: None,
+            limited_until: None,
             cover: None,
-            accent: None,
+            art: None,
         }
     }
 }
@@ -560,6 +652,9 @@ impl Player {
             unsafe { launch_player(i as i32) }
         }
     }
+    pub fn track_details(&self) -> (&str, &str) {
+        (&self.track.title, &self.track.artist)
+    }
     pub fn status(&self, i: usize) -> &str {
         if !self.enabled[i] {
             return "Connect";
@@ -570,11 +665,20 @@ impl Player {
             state => state,
         }
     }
+    pub fn accent(&self) -> Option<i32> {
+        self.art.as_ref().map(|art| art.color)
+    }
+    pub fn cover_texture(&self, ctx: &Context) -> Option<&TextureHandle> {
+        let art = self.art.as_ref()?;
+        Some(art.texture.get_or_init(|| {
+            ctx.load_texture("Album cover", art.image.clone(), TextureOptions::LINEAR)
+        }))
+    }
     pub fn match_artwork(&mut self, enabled: bool) {
         self.cover = None;
         #[cfg(target_os = "macos")]
         if enabled
-            && self.accent.is_none()
+            && self.art.is_none()
             && let Some(i) = self.active
         {
             let (tx, rx) = mpsc::channel();
@@ -586,7 +690,20 @@ impl Player {
         #[cfg(not(target_os = "macos"))]
         let _ = enabled;
     }
+    pub fn can_retry_lyrics(&self) -> bool {
+        self.online
+            && self.active.is_some()
+            && self.lines.is_empty()
+            && !self.track.artist.trim().is_empty()
+            && !matches!(self.lookup, Some(Lookup::Fetching(..)))
+            && self
+                .limited_until
+                .is_none_or(|until| Instant::now() >= until)
+    }
     pub fn find_lyrics(&mut self) {
+        self.start_lookup(0);
+    }
+    fn start_lookup(&mut self, attempt: usize) {
         self.lookup = None;
         if self.active.is_none() || !self.lines.is_empty() {
             return;
@@ -599,13 +716,66 @@ impl Player {
             self.note = "Waiting for the artist name from your music app.".into();
             return;
         }
+        if let Some(until) = self.limited_until
+            && until > Instant::now()
+        {
+            self.lookup = Some(Lookup::Waiting(attempt, until));
+            self.note = "LRCLIB is limiting requests. Verse will retry automatically.".into();
+            return;
+        }
         self.note = "Looking for timed lyrics…".into();
         let track = self.track.clone();
         let (tx, rx) = mpsc::channel();
-        self.lookup = Some(rx);
+        self.lookup = Some(Lookup::Fetching(attempt, rx));
         std::thread::spawn(move || {
-            let _ = tx.send(lookup(&track));
+            let _ = tx.send(lookup(&track, attempt > 0));
         });
+    }
+    fn tick_lyrics(&mut self, now: Instant) {
+        let (attempt, result) = match &self.lookup {
+            Some(Lookup::Waiting(attempt, until)) if now >= *until => {
+                return self.start_lookup(*attempt);
+            }
+            Some(Lookup::Fetching(attempt, rx)) => match rx.try_recv() {
+                Ok(result) => (*attempt, result),
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => (
+                    *attempt,
+                    Err(LyricsError::Temporary("Lyrics request interrupted.")),
+                ),
+            },
+            _ => return,
+        };
+        self.lookup = None;
+        let delays = [2, 8, 30];
+        let (message, delay) = match result {
+            Ok(lines) => {
+                self.lines = lines;
+                self.note = "Timed lyrics from LRCLIB".into();
+                return;
+            }
+            Err(LyricsError::Final(message)) => {
+                self.note = message.into();
+                return;
+            }
+            Err(LyricsError::Temporary(message)) => (message, delays.get(attempt).copied()),
+            Err(LyricsError::RateLimited(seconds)) => {
+                self.limited_until = Some(now + Duration::from_secs(seconds));
+                (
+                    "LRCLIB is limiting requests.",
+                    (attempt < delays.len()).then_some(seconds),
+                )
+            }
+        };
+        if let Some(seconds) = delay {
+            self.lookup = Some(Lookup::Waiting(
+                attempt + 1,
+                now + Duration::from_secs(seconds),
+            ));
+            self.note = format!("{message} Verse will retry automatically.");
+        } else {
+            self.note = format!("{message} Try again later or open an LRC file.");
+        }
     }
     fn update_track(&mut self, readings: [(Track, Instant); 2]) -> bool {
         // Confirm an isolated zero or failed read before rewinding or dropping live lyrics.
@@ -646,7 +816,7 @@ impl Player {
         else {
             self.playing = false;
             if self.active.is_some() {
-                self.accent = None;
+                self.art = None;
                 self.cover = None;
             }
             self.active = None;
@@ -689,7 +859,7 @@ impl Player {
             return false;
         }
         self.active = Some(i);
-        self.accent = None;
+        self.art = None;
         self.cover = None;
         self.duration = t.duration;
         self.title = format!("{} — {}", t.title, t.artist);
@@ -730,20 +900,11 @@ impl Player {
             self.request = None;
             changed = self.update_track(readings);
         }
-        if let Some(accent) = self.cover.as_ref().and_then(|rx| rx.try_recv().ok()) {
+        if let Some(art) = self.cover.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.cover = None;
-            self.accent = accent;
+            self.art = art;
         }
-        if let Some(result) = self.lookup.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            self.lookup = None;
-            match result {
-                Ok(lines) => {
-                    self.lines = lines;
-                    self.note = "Timed lyrics from LRCLIB".into();
-                }
-                Err(e) => self.note = e,
-            }
-        }
+        self.tick_lyrics(now);
         if self.request.is_none()
             && (self.toggle_pending.is_some()
                 || self.polled.elapsed()
@@ -827,13 +988,14 @@ impl Player {
         match file_kind(path) {
             FileKind::Lyrics => self.lyrics(path) && !self.follow && !self.audio,
             FileKind::Cover => {
-                let c = unsafe { artwork(file.as_ptr()) };
-                self.note = if c < 0 {
-                    "Could not read artwork".into()
-                } else {
+                self.note = if let Some(art) =
+                    Artwork::read(|out| unsafe { artwork(file.as_ptr(), out) })
+                {
                     self.cover = None;
-                    self.accent = Some(c);
-                    "Artwork color ready".into()
+                    self.art = Some(art);
+                    "Album artwork ready".into()
+                } else {
+                    "Could not read artwork".into()
                 };
                 false
             }
@@ -869,8 +1031,7 @@ impl Player {
                 self.note.clear();
                 self.track = Track::default();
                 unsafe { play_audio(true) };
-                let art = unsafe { artwork(file.as_ptr()) };
-                self.accent = (art >= 0).then_some(art);
+                self.art = Artwork::read(|out| unsafe { artwork(file.as_ptr(), out) });
                 let lrc = path.with_extension("lrc");
                 if lrc.exists() {
                     self.lyrics(&lrc);
@@ -885,6 +1046,79 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn deliver(player: &mut Player, attempt: usize, now: Instant, result: LyricsResult) {
+        let (tx, rx) = mpsc::channel();
+        player.lookup = Some(Lookup::Fetching(attempt, rx));
+        assert!(!player.can_retry_lyrics());
+        assert!(tx.send(result).is_ok());
+        player.tick_lyrics(now);
+    }
+
+    #[test]
+    fn temporary_failures_back_off_but_missing_lyrics_do_not_retry() {
+        let mut player = Player::default();
+        player.connect([true, false]);
+        player.active = Some(0);
+        player.track.artist = "Verse".into();
+        let now = Instant::now();
+        for (attempt, delay) in [2, 8, 30].into_iter().enumerate() {
+            deliver(
+                &mut player,
+                attempt,
+                now,
+                Err(lookup_error(Some(28), b"000 ")),
+            );
+            assert!(matches!(player.lookup, Some(Lookup::Waiting(n, until))
+                if n == attempt + 1 && until == now + Duration::from_secs(delay)));
+            assert!(player.can_retry_lyrics());
+        }
+        deliver(&mut player, 3, now, Err(lookup_error(Some(22), b"503 ")));
+        assert!(player.lookup.is_none() && player.note.contains("later"));
+        let missing = matched_lyrics(b"[]", &player.track);
+        deliver(&mut player, 0, now, missing);
+        assert!(player.lookup.is_none() && player.note.contains("No timed match"));
+        assert!(matches!(
+            lookup_error(Some(60), b"000"),
+            LyricsError::Final(_)
+        ));
+        assert!(matches!(
+            lookup_error(Some(22), b"403"),
+            LyricsError::Final(_)
+        ));
+        deliver(&mut player, 0, now, Ok(parse("[00:01]recovered")));
+        assert_eq!(player.lines[0].text(), "recovered");
+        assert!(!player.can_retry_lyrics() && player.lookup.is_none());
+    }
+
+    #[test]
+    fn rate_limits_survive_track_changes_and_local_files_cancel_retries() {
+        let mut player = Player::default();
+        player.connect([true, false]);
+        let now = Instant::now();
+        deliver(&mut player, 0, now, Err(lookup_error(Some(22), b"429 37")));
+        let track = Track {
+            state: "Playing".into(),
+            title: "Another track".into(),
+            artist: "Verse".into(),
+            ..Track::default()
+        };
+        player.update_track([(track, now), (Track::default(), now)]);
+        assert!(!player.can_retry_lyrics());
+        assert!(matches!(player.lookup, Some(Lookup::Waiting(0, until))
+            if until == now + Duration::from_secs(37)));
+        player.online = false;
+        player.find_lyrics();
+        assert!(player.lookup.is_none());
+        player.online = true;
+        player.find_lyrics();
+        assert!(matches!(player.lookup, Some(Lookup::Waiting(..))));
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Paper Boats.lrc");
+        assert!(player.lyrics(&example));
+        player.tick_lyrics(now + Duration::from_secs(40));
+        assert!(player.lookup.is_none() && !player.can_retry_lyrics());
+        assert_eq!(player.lines.len(), 8);
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn cover_colour_prefers_popular_vivid_pixels_and_can_fall_back_to_grey() {
@@ -895,11 +1129,62 @@ mod tests {
             let mut png = std::io::Cursor::new(Vec::new());
             image.write_to(&mut png, image::ImageFormat::Png).unwrap();
             let bytes = png.into_inner();
-            unsafe { artwork_bytes(bytes.as_ptr(), bytes.len()) }
+            Artwork::read(|out| unsafe { artwork_bytes(bytes.as_ptr(), bytes.len(), out) })
+                .unwrap()
+                .color
         };
         assert_eq!(sample([30, 160, 210], [255, 0, 0], 1), 0x1ea0d2);
         assert_eq!(sample([10; 3], [225, 80, 40], 12), 0xe15028);
         assert_eq!(sample([135; 3], [230; 3], 5), 0x878787);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn artwork_is_upright_bounded_and_scoped_to_the_current_track() {
+        let image = image::RgbImage::from_fn(2560, 1280, |_, y| {
+            image::Rgb(if y < 640 { [255, 0, 0] } else { [0, 0, 255] })
+        });
+        let mut png = std::io::Cursor::new(Vec::new());
+        image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let decode = |data: &[u8]| {
+            Artwork::read(|out| unsafe { artwork_bytes(data.as_ptr(), data.len(), out) })
+        };
+        assert!(decode(b"not an image").is_none());
+        let cover = decode(png.get_ref()).unwrap();
+        let ImageData::Color(rgb) = &cover.image;
+        assert_eq!(rgb.size, [1280, 640]);
+        assert_eq!(rgb[(1, 1)], Color32::RED);
+        assert_eq!(rgb[(1, 638)], Color32::BLUE);
+        let mut player = Player {
+            online: false,
+            ..Player::default()
+        };
+        player.connect([true, false]);
+        let sample = |title: &str| {
+            let now = Instant::now();
+            [
+                (
+                    Track {
+                        state: "Playing".into(),
+                        title: title.into(),
+                        ..Track::default()
+                    },
+                    now,
+                ),
+                (Track::default(), now),
+            ]
+        };
+        player.update_track(sample("First"));
+        player.art = Some(cover);
+        let ctx = Context::default();
+        let id = player.cover_texture(&ctx).unwrap().id();
+        player.update_track(sample("First"));
+        assert_eq!(id, player.cover_texture(&ctx).unwrap().id());
+        let (tx, rx) = mpsc::channel();
+        player.cover = Some(rx);
+        player.update_track(sample("Second"));
+        assert!(tx.send(None).is_err());
+        assert!(player.cover_texture(&ctx).is_none() && player.accent().is_none());
     }
 
     #[cfg(target_os = "macos")]
@@ -1171,6 +1456,73 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn player_panel_keeps_controls_in_place_for_long_titles() {
+        use crate::*;
+        let ctx = Context::default();
+        let mut app = App::new(&ctx, Some("test.png".into()));
+        app.player.connect([true, false]);
+        app.player.active = Some(0);
+        app.player.track.title = "Short title".into();
+        app.player.track.artist = "Artist".into();
+        app.player.states[0] = "Paused".into();
+        app.player.lines.push(song::Line::demo(0., "Test"));
+        app.tab = 6;
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(940., 620.));
+        let frame = |app: &mut App, events| {
+            let input = RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| app.settings(ctx, app.tab));
+            ctx.memory(|m| m.area_rect(Id::new("Spotify"))).unwrap()
+        };
+        for _ in 0..3 {
+            frame(&mut app, vec![]);
+        }
+        let bounds = frame(&mut app, vec![]);
+        assert!(screen.contains_rect(bounds) && bounds.width() < 360.);
+        app.player.track.title = "Long title — ".repeat(24);
+        app.player.track.artist = "Long artist — ".repeat(24);
+        for _ in 0..3 {
+            assert_eq!(frame(&mut app, vec![]), bounds);
+        }
+        let click = |app: &mut App, x, y| {
+            let pos = bounds.left_top() + vec2(x, y);
+            frame(app, vec![Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                frame(
+                    app,
+                    vec![Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    }],
+                );
+            }
+        };
+        click(&mut app, 295., 287.);
+        assert_eq!(app.prefs.delay, 0.1);
+        click(&mut app, 58., 287.);
+        click(&mut app, 58., 287.);
+        assert_eq!(app.prefs.delay, -0.1);
+        click(&mut app, 315., 252.);
+        assert_eq!(app.prefs.delay, 0.);
+        click(&mut app, 310., 328.);
+        assert!(app.prefs.keep);
+        click(&mut app, 310., 170.);
+        assert!(!app.player.online);
+        click(&mut app, 106., 375.);
+        assert_eq!(app.tab, 1);
+        app.tab = 6;
+        frame(&mut app, vec![]);
+        click(&mut app, 277., 375.);
+        assert_eq!(app.tab, 0);
+        assert!(!app.player.enabled[0]);
     }
 
     #[test]
