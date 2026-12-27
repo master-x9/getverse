@@ -358,24 +358,37 @@ fn matched_lyrics(data: &[u8], track: &Track) -> Result<Vec<Line>, String> {
         .filter_map(|row| serde_json::from_value::<Match>(row).ok())
         .filter_map(|v| {
             let delta = (v.duration - track.duration).abs();
-            if track.duration > 0. && delta > 3. {
-                return None;
-            }
             let name = v.track_name.trim().to_lowercase();
             let credit = v.artist_name.trim().to_lowercase();
             let exact = name == title && credit == artist;
+            // Players and lyric providers can count different amounts of outro silence.
+            // Prefer close matches and only relax the duration for identical credits.
+            let fallback = track.duration > 0. && delta > 3.;
+            if fallback && (!exact || delta > (track.duration * 0.06).min(12.)) {
+                return None;
+            }
             let alternate = track.duration > 0.
                 && song_title(&name) == song_title(&title)
                 && (credit == artist
                     || primary_artist(&credit) == artist
                     || primary_artist(&artist) == credit);
-            (exact || alternate).then_some((!exact, delta, v.synced_lyrics))
+            (exact || alternate).then_some(((fallback, !exact), delta, v.synced_lyrics))
         })
         .collect();
     matches.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
     matches
         .into_iter()
-        .map(|(_, _, lyrics)| parse(&lyrics))
+        .filter_map(|((fallback, _), _, lyrics)| {
+            let lines = parse(&lyrics);
+            if fallback
+                && lines
+                    .last()
+                    .is_some_and(|line| line.start >= track.duration)
+            {
+                return None;
+            }
+            Some(lines)
+        })
         .find(|lines| !lines.is_empty())
         .ok_or_else(|| "No timed lyrics found. You can open a matching LRC file.".into())
 }
@@ -391,7 +404,7 @@ fn lookup(t: &Track) -> Result<Vec<Line>, String> {
             &LRC_LIMIT.to_string(),
             "--get",
             "--user-agent",
-            "Verse/0.1 (macOS timed lyrics)",
+            concat!("Verse/", env!("CARGO_PKG_VERSION"), " (macOS timed lyrics)"),
             "--data-urlencode",
             &format!("track_name={}", song_title(&t.title)),
             "--data-urlencode",
@@ -1001,6 +1014,51 @@ mod tests {
         assert!((p.pos - 3.).abs() < 0.05);
         assert!(!p.update_track(sample("Paused", 3.1)));
         assert_eq!(p.pos, 3.1);
+    }
+
+    #[test]
+    fn exact_credits_can_recover_a_short_duration_mismatch() {
+        let mut track = Track {
+            title: "Example".into(),
+            artist: "Singer".into(),
+            duration: 212.,
+            ..Track::default()
+        };
+        let results = br#"[
+            {"trackName":"Example","artistName":"Singer","duration":216,"syncedLyrics":"[00:01]wrong cut\n[03:35]past the end"},
+            {"trackName":"Example","artistName":"SINGER","duration":217,"syncedLyrics":"[00:01]matching words"},
+            {"trackName":"Example","artistName":"Singer","duration":220,"syncedLyrics":"[00:01]less accurate"}
+        ]"#;
+        assert_eq!(
+            matched_lyrics(results, &track).unwrap()[0].text(),
+            "matching words"
+        );
+        track.duration = 203.;
+        assert!(matched_lyrics(results, &track).is_err());
+        track.duration = 173.;
+        let other = br#"[{"trackName":"Example","artistName":"Singer","duration":178,"syncedLyrics":"[00:01]test"}]"#;
+        assert!(matched_lyrics(other, &track).is_ok());
+    }
+
+    #[test]
+    fn close_timing_beats_a_loose_match_and_other_editions_stay_excluded() {
+        let track = Track {
+            title: "Example".into(),
+            artist: "Singer".into(),
+            duration: 212.,
+            ..Track::default()
+        };
+        let results = br#"[
+            {"trackName":"Example","artistName":"Singer","duration":217,"syncedLyrics":"[00:01]fallback"},
+            {"trackName":"Example","artistName":"Singer, Guest","duration":213,"syncedLyrics":"[00:01]closer"}
+        ]"#;
+        assert_eq!(matched_lyrics(results, &track).unwrap()[0].text(), "closer");
+        let wrong = br#"[
+            {"trackName":"Example (Live)","artistName":"Singer","duration":217,"syncedLyrics":"[00:01]live"},
+            {"trackName":"Example","artistName":"Singer, Guest","duration":217,"syncedLyrics":"[00:01]alternate"},
+            {"trackName":"Example","artistName":"Other","duration":217,"syncedLyrics":"[00:01]cover"}
+        ]"#;
+        assert!(matched_lyrics(wrong, &track).is_err());
     }
 
     #[test]

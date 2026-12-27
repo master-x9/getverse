@@ -540,13 +540,27 @@ impl App {
                 .lines
                 .first()
                 .is_some_and(|l| l.start >= 6. && time >= (l.start - 14.).max(0.2));
-        if !sample && (who.lines.is_empty() || (!who.demo && time < who.lines[0].start && !glance))
+        let paused_gap = if !sample && !who.demo && !who.playing && !matches!(id, 9..=12) {
+            let next = who.lines.partition_point(|line| line.start <= time);
+            (next > 0 && time >= who.lines[next - 1].end + 0.8).then_some(next)
+        } else {
+            None
+        };
+        if !sample
+            && (who.lines.is_empty()
+                || (!who.demo && time < who.lines[0].start && !glance)
+                || paused_gap.is_some())
         {
             if p.ctx().viewport_id() == ViewportId::ROOT {
                 let c = r.center();
                 let heading = p.layout(who.title.clone(), bold(25.), W, r.width() * 0.75);
                 let note = if who.lines.is_empty() {
                     who.note.clone()
+                } else if let Some(next) = paused_gap {
+                    who.lines.get(next).map_or_else(
+                        || "Paused after the last lyric".to_owned(),
+                        |line| format!("Paused · Next line in {:.0} s", (line.start - time).ceil()),
+                    )
                 } else {
                     format!(
                         "Lyrics start in {:.0} s",
@@ -2108,6 +2122,38 @@ fn every_style_animates_and_restores_the_frame_after_seeking() {
             assert_eq!(before, frame(4.61), "{style} after seeking");
         }
     }
+}
+
+#[test]
+fn a_paused_gap_shows_when_the_next_line_starts() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx, Some("test.png".into()));
+    app.player.demo = false;
+    app.player.lines = vec![song::Line::demo(0., "First"), song::Line::demo(6., "Next")];
+    let mut labels = |at, playing| {
+        app.player.playing = playing;
+        let out = ctx.run(RawInput::default(), |ctx| {
+            app.scene_at(
+                &ctx.layer_painter(LayerId::background()),
+                center(350., 200., 640., 360.),
+                2,
+                false,
+                at,
+            );
+        });
+        out.shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Text(t) => Some(t.galley.text()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    assert!(labels(4.5, false).contains("Next line in 2 s"));
+    assert!(!labels(4.5, true).contains("Paused"));
+    assert!(!labels(6.1, false).contains("Paused"));
+    assert!(labels(9., false).contains("last lyric"));
 }
 
 #[test]
