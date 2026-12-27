@@ -98,7 +98,7 @@
         <div class="label">Setup</div>
         <h2>Get started<br>on your Mac.</h2>
         <p>Use the <a href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg">disk image</a> or copy the <a href="#brew">Homebrew command</a>.</p>
-        <p>Verse is ad hoc signed. Apple hasn’t notarized it, so macOS may block the first launch.</p>
+        <p>Verse is ad hoc signed. Apple hasn’t notarized it, so macOS may block the first launch. <a href="#first-launch">How to open Verse if blocked</a></p>
       </div>
       <ol>
         <li><h3>Install Verse</h3>Open Verse.dmg and drag Verse into Applications. Eject the disk image.</li>
@@ -113,6 +113,14 @@
         <details><summary>How do I install Verse?</summary>
           <p>Use the <a href="#brew">Homebrew command</a> on an Apple silicon Mac running macOS 12 or later, or open <a href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg">Verse.dmg</a> and drag Verse into Applications. Eject the disk image and open Verse from Applications.</p>
           <p>This build is ad hoc signed and hasn’t been notarized by Apple. macOS may block the first launch. You can verify the checksum on the <a href="https://github.com/master-x9/getverse/releases/latest">release page</a> or <a href="https://github.com/master-x9/getverse#build-from-source">build from source</a>.</p>
+        </details>
+        <details open>
+          <summary>What if macOS blocks Verse on first launch?</summary>
+          <p id="first-launch">Only follow these steps if macOS can’t verify the developer and you trust your copy from <a href="https://github.com/master-x9/getverse/releases/latest">GitHub Releases</a> or <a href="https://github.com/master-x9/homebrew-tap/blob/main/Casks/verse.rb">Homebrew</a>. <strong>Stop if macOS reports malware or says the app is damaged.</strong></p>
+          <p><strong>1.</strong> In Finder, open <strong>Applications</strong>, double-click <strong>Verse</strong>, then dismiss the warning.</p>
+          <p><strong>2.</strong> Open <strong>System Settings → Privacy &amp; Security</strong> and scroll to <strong>Security</strong>. On macOS 12 Monterey, use <strong>System Preferences → Security &amp; Privacy → General</strong>.</p>
+          <p><strong>3.</strong> Find the alert for <strong>Verse</strong> and choose <strong>Open Anyway</strong>. If you see <strong>Open</strong> first, click it. Authenticate if prompted and confirm <strong>Open</strong>.</p>
+          <p>The option lasts about an hour. If it’s missing, try opening Verse again. Once approved, open Verse normally from Applications. <a href="https://support.apple.com/en-us/102445">Read Apple’s guide</a>.</p>
         </details>
         <details><summary>Where do lyrics come from?</summary>
           <p>Automatic lookup sends the song title and artist to LRCLIB. Switch it off under Playback for local lyrics only. For a missing song, drop in a timed .lrc file while it plays. Verse estimates word timing for files that only mark whole lines.</p>

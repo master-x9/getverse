@@ -24,14 +24,21 @@ brew install --cask master-x9/tap/verse
 
 Prefer a disk image? Open [Verse.dmg](https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg), drag **Verse** into **Applications**, then eject the disk image.
 
+### If macOS blocks Verse on first launch
+
+Verse is ad hoc signed and Apple hasn’t notarized it. Only follow these steps if macOS can’t verify the developer and you trust your copy from [GitHub Releases](https://github.com/master-x9/getverse/releases/latest) or [Homebrew](https://github.com/master-x9/homebrew-tap/blob/main/Casks/verse.rb). **Stop if macOS reports malware or says the app is damaged.**
+
+1. In Finder, open **Applications**, double-click **Verse**, then dismiss the warning.
+2. Open **System Settings → Privacy & Security** and scroll to **Security**. On macOS 12 Monterey, use **System Preferences → Security & Privacy → General**.
+3. Find the alert for **Verse** and choose **Open Anyway**. If you see **Open** first, click it. Authenticate if prompted and confirm **Open**.
+
+The option lasts about an hour. If it’s missing, try opening Verse again. Once approved, open Verse normally from Applications. See [Apple’s guide](https://support.apple.com/en-us/102445) or [build from source](#build-from-source).
+
 ## Get started
 
 1. Open Verse. The gallery starts with a silent demo. Use <kbd>←</kbd> and <kbd>→</kbd> to browse, then press <kbd>Return</kbd> to select a style.
 2. Choose **Connect music** and allow Automation for your player, or drop [Paper Boats.lrc](app/examples/Paper%20Boats.lrc) into the gallery for a 24-second Hindi and English demo.
 3. Under **Lock Screen**, choose your displays. Enable **Show lyrics while unlocked** for a desktop overlay that lets clicks pass through.
-
-> [!IMPORTANT]
-> The download is for Apple silicon Macs running macOS 12 or newer. It is ad hoc signed and has not been notarized by Apple. macOS may block it. Check the [release checksum](https://github.com/master-x9/getverse/releases/latest) or [build from source](#build-from-source).
 
 ## Bring your own lyrics
 
