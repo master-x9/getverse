@@ -49,13 +49,6 @@ fn punctuation(s: &str) -> bool {
     ])
 }
 
-fn mark(p: &Painter, text: &str) -> Option<Ink> {
-    let name = icon(text);
-    (!name.is_empty())
-        .then(|| ink::symbol(p, name))
-        .filter(|v| v.aspect > 0.)
-}
-
 fn phrase_width(p: &Painter, words: &[String], font: usize, icons: bool) -> f32 {
     let mut w = 0.;
     for text in words {
@@ -380,9 +373,7 @@ impl Scene<'_> {
                 .rev()
                 .take(2)
                 .flat_map(|l| l.words.iter().zip(&l.times).rev())
-                .filter(|(s, at)| {
-                    **at as f32 <= time && s.chars().count() > 2 && !icon(s).is_empty()
-                });
+                .filter(|(s, at)| **at as f32 <= time && !icon(s).is_empty());
             if let Some((now, at)) = recent.next() {
                 let entry = spring(time - *at as f32, 0.18, 0.71);
                 let origin = pos2(
@@ -598,7 +589,7 @@ impl Scene<'_> {
             if silk && i < active {
                 weight *= 0.85;
             }
-            if let Some(icon) = mark(p, s) {
+            if let Some(icon) = lyric_mark(p, s) {
                 let entry = spring(t + 0.035, 0.26, 0.68);
                 let c = center
                     + rotate
@@ -607,7 +598,7 @@ impl Scene<'_> {
                             (1. - entry) * 0.4,
                         )
                         * size;
-                let h = 0.94 * size / (icon.aspect * 0.83).max(1.);
+                let h = size * 0.88_f32.min(0.82 / icon.aspect);
                 icon.draw_rotated(
                     p,
                     c,

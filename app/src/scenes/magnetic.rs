@@ -292,27 +292,28 @@ fn lettering(p: &Painter, line: &Line, page: [usize; 4], prefs: &Prefs, flower: 
     let mut widest = 0.1_f32;
     for bounds in page.windows(2).take_while(|b| b[0] < b[1]) {
         let span = bounds[0]..bounds[1];
-        let mut width = (span.len() - 1) as f32 * SPACE;
-        let mut parts = Vec::new();
-        for i in span.clone() {
-            let s = &line.words[i];
-            let text = ink::word(p, s, prefs.font);
-            let mut mark = None;
-            if !marked
-                && span.len() == 1
-                && text.advance < 3.6
-                && word_value(line.times[i], 0x38cb11b03dd5def3) > 0.75
-                && !icon(s).is_empty()
-            {
-                let symbol = ink::symbol(p, icon(s));
-                if symbol.aspect > 0. {
+        let mut parts: Vec<_> = span
+            .clone()
+            .map(|i| {
+                (
+                    ink::word(p, &line.words[i], prefs.font),
+                    None,
+                    line.word_start(i),
+                )
+            })
+            .collect();
+        let mut width = (span.len() - 1) as f32 * SPACE
+            + parts.iter().map(|(text, _, _)| text.advance).sum::<f32>();
+        // Leave room for the type and use at most one symbol per particle group.
+        if !marked && width + 1.05 <= 5.6 {
+            for (i, (_, mark, _)) in span.zip(&mut parts) {
+                if let Some(symbol) = lyric_mark(p, &line.words[i]) {
+                    *mark = Some(symbol);
                     width += 1.05;
-                    mark = Some(symbol);
                     marked = true;
+                    break;
                 }
             }
-            width += text.advance;
-            parts.push((text, mark, line.word_start(i)));
         }
         widest = widest.max(width);
         rows.push((parts, width));
@@ -559,6 +560,29 @@ impl Scene<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn short_groups_use_one_matching_symbol() {
+        let ctx = Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            let p = ctx.layer_painter(LayerId::background());
+            for flower in [false, true] {
+                for (text, expected) in
+                    [("a sun", Some(1)), ("sun sky", Some(0)), ("and the", None)]
+                {
+                    let line = Line::demo(0., text);
+                    let letters = lettering(&p, &line, [0, 2, 2, 2], &Prefs::default(), flower);
+                    assert_eq!(letters.clear.len(), 2 + usize::from(expected.is_some()));
+                    let mut marks = letters.dots.iter().filter(|t| t.light).peekable();
+                    assert_eq!(marks.peek().is_some(), expected.is_some(), "{text}");
+                    if let Some(i) = expected {
+                        let window = line.word_start(i)..line.word_start(i + 1);
+                        assert!(marks.all(|t| window.contains(&t.start)));
+                    }
+                }
+            }
+        });
+    }
+
     #[test]
     fn dot_fields_have_room_for_the_end_of_each_phrase() {
         let ctx = Context::default();

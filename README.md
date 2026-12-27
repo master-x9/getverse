@@ -49,7 +49,7 @@ Drop a matching pair like `Song.m4a` and `Song.lrc` into Verse. It reads both li
 [00:05.00]<00:05.00>Home <00:05.72>before <00:06.44>the <00:06.78>dawn<00:07.60>
 ```
 
-Each style has its own two-line gallery preview. A playing track or timed file uses the full lyric timeline.
+Each style has its own two-line gallery preview. A playing track or timed file uses the full lyric timeline. Ship, Visual and both Fisheye styles keep recent words on screen between lines and fade out during instrumental breaks. Styles with symbols recognize words in English, Hindi and Hinglish.
 
 Use **Playback** to shift the lyrics in 0.1-second steps. Press <kbd>Space</kbd> in the gallery to pause or resume. **Playback → Style demo** brings back the silent preview.
 

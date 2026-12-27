@@ -300,7 +300,7 @@ impl Scene<'_> {
         let pop = 1. + 0.1 * (-age / 0.32).exp();
         for (depth, row) in rows.iter().enumerate().rev() {
             let (glyphs, width) = typeset(self.p, row, self.time);
-            let mark = if depth == 0 && self.id == 5 {
+            let mark = if self.id == 5 {
                 row.words
                     .iter()
                     .rev()

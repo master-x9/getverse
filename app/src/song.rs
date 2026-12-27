@@ -458,6 +458,7 @@ pub struct Player {
     lookup: Option<mpsc::Receiver<Result<Vec<Line>, String>>>,
     cover: Option<mpsc::Receiver<Option<i32>>>,
     polled: Instant,
+    rechecking: bool,
     folder: Option<PathBuf>,
     track: Track,
 }
@@ -482,6 +483,7 @@ impl Default for Player {
             last: now,
             request: None,
             polled: now - Duration::from_secs(2),
+            rechecking: false,
             folder: None,
             track: Track::default(),
             enabled: [false; 2],
@@ -606,6 +608,27 @@ impl Player {
         });
     }
     fn update_track(&mut self, readings: [(Track, Instant); 2]) -> bool {
+        // Confirm an isolated zero or failed read before rewinding or dropping live lyrics.
+        if !std::mem::take(&mut self.rechecking)
+            && self.playing
+            && let Some(i) = self.active
+        {
+            let sample = &readings[i].0;
+            let restart = sample.state == "Playing"
+                && sample.title == self.track.title
+                && sample.artist == self.track.artist
+                && sample.at < 1.
+                && self.pos > sample.at + 0.25;
+            let missing = matches!(
+                sample.state.as_str(),
+                "No response" | "No playback time" | "No song title"
+            ) && readings[1 - i].0.state != "Playing";
+            if restart || missing {
+                self.rechecking = true;
+                self.polled = Instant::now();
+                return false;
+            }
+        }
         self.states = std::array::from_fn(|i| readings[i].0.state.clone());
         let Some((i, (t, read))) = readings
             .into_iter()
@@ -723,7 +746,8 @@ impl Player {
         }
         if self.request.is_none()
             && (self.toggle_pending.is_some()
-                || self.polled.elapsed() >= Duration::from_millis(500))
+                || self.polled.elapsed()
+                    >= Duration::from_millis(if self.rechecking { 80 } else { 500 }))
         {
             self.polled = Instant::now();
             let (tx, rx) = mpsc::channel();
@@ -1016,6 +1040,44 @@ mod tests {
         assert_eq!(p.pos, 3.1);
     }
 
+    #[test]
+    fn transient_player_readings_do_not_replay_or_clear_lyrics() {
+        let mut p = Player {
+            online: false,
+            ..Player::default()
+        };
+        p.connect([true, false]);
+        let sample = |state: &str, title: &str, at| {
+            let now = Instant::now();
+            [
+                (
+                    Track {
+                        state: state.into(),
+                        title: title.into(),
+                        at,
+                        ..Track::default()
+                    },
+                    now,
+                ),
+                (Track::default(), now),
+            ]
+        };
+        assert!(p.update_track(sample("Playing", "Test", 32.)));
+        p.lines.push(Line::demo(32., "Keep going"));
+        for bad in [sample("Playing", "Test", 0.), sample("No response", "", 0.)] {
+            assert!(!p.update_track(bad));
+            assert!(p.playing && p.pos >= 32. && p.rechecking);
+            assert_eq!(p.lines.len(), 1);
+            assert!(!p.update_track(sample("Playing", "Test", 32.1)));
+            assert!(!p.rechecking);
+        }
+        p.update_track(sample("Playing", "Test", 0.));
+        p.update_track(sample("Playing", "Test", 0.1));
+        assert!(p.pos < 0.2 && p.playing);
+        p.update_track(sample("Playing", "Test", 30.));
+        assert!(p.update_track(sample("Playing", "Other", 0.)));
+        assert!(p.pos < 0.2 && p.lines.is_empty());
+    }
     #[test]
     fn exact_credits_can_recover_a_short_duration_mismatch() {
         let mut track = Track {

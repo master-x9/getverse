@@ -523,7 +523,15 @@ impl App {
         let phase = self.current().rem_euclid(song::DEMO_LOOP);
         let mut layer = p.clone();
         layer.multiply_opacity((phase / 0.16).min((song::DEMO_LOOP - phase) / 0.24).min(1.));
-        let at = self.player.lines[PREVIEW_LINES[id]].start - 0.2 + phase;
+        let first = PREVIEW_LINES[id];
+        let mut at = self.player.lines[first].start - 0.2 + phase;
+        if id < 4 {
+            // The preview's lead and tail must not pull in neighbouring stacks.
+            if phase < 0.2 {
+                return;
+            }
+            at = at.min(self.player.lines[first + 1].end);
+        }
         self.scene_at(&layer, r, id, false, at);
     }
 
@@ -1716,6 +1724,23 @@ fn preview_loops_are_separate_from_song_playback() {
     assert_eq!(frame(0.29), "A");
     assert_eq!(frame(0.29 + song::DEMO_LOOP), "A");
     assert_eq!(frame(2.04), "Stay");
+    for (id, &n) in PREVIEW_LINES[..4].iter().enumerate() {
+        for phase in [0.12, 3.78] {
+            app.player.pos = phase;
+            let out = ctx.run(RawInput::default(), |ctx| {
+                app.playback(&ctx.layer_painter(LayerId::background()), hero, id);
+            });
+            let words = stack_words(&app, &ctx, &out.shapes, false);
+            if phase < 0.2 {
+                assert!(words.is_empty());
+            } else {
+                assert_eq!(
+                    &words.last().unwrap().0,
+                    app.player.lines[n + 1].words.last().unwrap()
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -1872,22 +1897,61 @@ fn rendered_words_follow_the_mechanics_sheet() {
 }
 
 #[test]
-fn a_line_change_replaces_the_whole_stack() {
+fn stacks_flow_across_lines_and_clear_after_a_break() {
     let ctx = Context::default();
     let mut app = App::new(&ctx, Some("test.png".into()));
-    app.player.pos = app.player.lines[1].start + 0.025;
-    for id in 0..4 {
+    app.player.demo = false;
+    app.player.lines = vec![
+        song::Line::demo(0., "One two three four five"),
+        song::Line::demo(1.75, "Six"),
+        song::Line::demo(3.25, "Seven"),
+        song::Line::demo(6., "Eight"),
+        song::Line::demo(7.5, "Nine"),
+        song::Line::demo(7.56, "Ten"),
+        song::Line::demo(7.62, "Eleven"),
+    ];
+    let frame = |id, at| {
         let out = ctx.run(RawInput::default(), |ctx| {
-            app.scene(
+            app.scene_at(
                 &ctx.layer_painter(LayerId::background()),
                 center(350., 200., 640., 360.),
                 id,
                 false,
+                at,
             );
         });
-        let words = stack_words(&app, &ctx, &out.shapes, false);
-        assert_eq!(words.len(), 1, "{words:?}");
-        assert_eq!(words[0].0, app.player.lines[1].words[0]);
+        stack_words(&app, &ctx, &out.shapes, false)
+    };
+    for (id, limit) in [5, 3, 4, 3].into_iter().enumerate() {
+        let before = frame(id, 1.7499);
+        let boundary = frame(id, 1.75);
+        assert_eq!(before.len(), limit);
+        assert_eq!(boundary.len(), limit);
+        for ((text, a), (same, b)) in before.iter().zip(&boundary) {
+            assert_eq!(text, same);
+            assert!(a.center().distance(b.center()) < 0.1);
+        }
+        let settled = frame(id, 1.95);
+        assert_eq!(settled.len(), limit);
+        assert_eq!(settled[limit - 2].0, "five");
+        assert_eq!(settled[limit - 1].0, "Six");
+        let short = frame(id, 3.45);
+        assert_eq!(short[limit - 3].0, "five");
+        assert_eq!(short[limit - 2].0, "Six");
+        assert_eq!(short[limit - 1].0, "Seven");
+        assert!(frame(id, 5.6).is_empty());
+        let fresh = frame(id, 6.2);
+        assert_eq!(fresh.len(), 1);
+        assert_eq!(fresh[0].0, "Eight");
+        let fast = frame(id, 7.6199);
+        let next = frame(id, 7.62);
+        assert_eq!(fast.last().unwrap().0, "Ten");
+        assert_eq!(next.len(), fast.len());
+        for ((word, a), (same, b)) in fast.iter().zip(next) {
+            assert_eq!(*word, same);
+            assert!(a.center().distance(b.center()) < 0.1);
+        }
+        assert_eq!(frame(id, 1.95), settled);
     }
 }
 
@@ -1990,7 +2054,7 @@ fn gallery_interactions_and_scenes() {
                 } else if t == 1.94 {
                     assert_eq!(words, ["Chase", "the", "evening", "sun"]);
                 } else if t == 2.60 || t == 2.72 {
-                    assert_eq!(words, ["Under"]);
+                    assert_eq!(words, ["Chase", "the", "evening", "sun", "Under"]);
                 }
             }
             let shapes = ctx.tessellate(out.shapes, out.pixels_per_point);

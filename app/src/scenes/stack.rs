@@ -1,6 +1,8 @@
 use super::*;
 use crate::ink::Ink;
 
+const LIMITS: [usize; 4] = [5, 3, 4, 3];
+
 struct Row {
     index: usize,
     text: Ink,
@@ -59,12 +61,42 @@ fn surface(
 }
 
 impl Scene<'_> {
-    fn rows(&self, line: &song::Line, end: usize) -> Vec<Row> {
+    // Keep one extra word for the outgoing row. Rebuild from timestamps so seeking
+    // and rendering on another display always produce the same stack.
+    fn recent_words(&self, mut n: usize, k: usize) -> Vec<(&song::Line, usize)> {
+        let lines = &self.player.lines;
+        let limit = LIMITS[self.id] + 1;
+        let mut words = Vec::with_capacity(limit);
+        let mut end = k + 1;
+        loop {
+            let line = &lines[n];
+            words.extend((0..end).rev().take(limit - words.len()).map(|i| (line, i)));
+            if words.len() == limit
+                || n == 0
+                || self.sample
+                || (self.player.demo && n <= PREVIEW_LINES[self.id])
+                || line.start <= lines[n - 1].start
+                || line.start >= lines[n - 1].end + 0.8
+            {
+                break;
+            }
+            n -= 1;
+            end = lines[n].times.partition_point(|&t| (t as f32) < line.start);
+        }
+        words.reverse();
+        words
+    }
+
+    fn rows(&self, words: &[(&song::Line, usize)]) -> Vec<Row> {
+        let end = words.len();
         let id = self.id;
         let lens = matches!(id, 1 | 3);
         let (w, h) = (self.r.width(), self.r.height());
-        let start = end.saturating_sub([5, 3, 4, 3][id]);
-        let duration = |i| (line.word_start(i + 1) - line.word_start(i)).max(0.01);
+        let start = end.saturating_sub(LIMITS[id]);
+        let duration = |i: usize| {
+            let (line, j) = words[i];
+            (line.word_start(j + 1) - line.word_start(j)).max(0.01)
+        };
         let mean = (start..end).map(duration).sum::<f32>() / (end - start) as f32;
         let cap = ink::word(self.p, "H", self.prefs.font).em.y.max(0.5);
         let base = h * (if lens { 0.147 / 0.56 } else { 0.075 / 0.56 }) / cap * self.prefs.scale;
@@ -72,8 +104,8 @@ impl Scene<'_> {
         let mut height = 0.;
         let mut widest = 0_f32;
         let mut descender = 0.;
-        for i in start..end {
-            let t = line.times[i];
+        for (i, &(line, j)) in words.iter().enumerate().skip(start) {
+            let t = line.times[j];
             let (factor, width_limit) = if lens {
                 match (end - start, i - start) {
                     (3, 0) => (0.68, 0.42 * 0.58),
@@ -84,12 +116,9 @@ impl Scene<'_> {
             } else {
                 ((duration(i) / mean).sqrt().clamp(0.75, 1.55), 0.62)
             };
-            let s = &line.words[i];
+            let s = &line.words[j];
             let text = ink::word(self.p, s, self.prefs.font);
-            let name = if id >= 2 { icon(s) } else { "" };
-            let mark = (!name.is_empty())
-                .then(|| ink::symbol(self.p, name))
-                .filter(|g| g.aspect > 0.);
+            let mark = if id >= 2 { lyric_mark(self.p, s) } else { None };
             let boxed = if id == 0 {
                 word_value(t, 0xb23ddbf35ec6d82d) < 0.2
             } else {
@@ -126,7 +155,8 @@ impl Scene<'_> {
         }
         let fit = (h * if lens { 1.13 } else { 0.975 } / height.max(1.)).min(1.);
         for row in &mut rows {
-            let offset = word_value(line.times[row.index], 0xb77ba08a779faa65);
+            let (line, j) = words[row.index];
+            let offset = word_value(line.times[j], 0xb77ba08a779faa65);
             row.pos.x = match id {
                 0 => row.pos.x - widest * 0.5 + w * 0.14 * (offset - 0.45),
                 2 => w * 0.06 * (2. * offset - 1.),
@@ -158,20 +188,33 @@ impl Scene<'_> {
         } = *self;
         let line = &player.lines[n];
         let lens = matches!(id, 1 | 3);
-        let bounce = |age| {
-            if lens {
-                spring(age, 0.28, 0.72)
-            } else {
-                spring(age, 0.25, 0.7)
-            }
-        };
+        let words = self.recent_words(n, k);
+        let newest = words.len() - 1;
         let age = time - line.word_start(k);
-        let phase = bounce(age);
-        let rows = self.rows(line, k + 1);
-        let old = if k == 0 || phase == 1. {
+        let next = if k + 1 == line.words.len() {
+            player.lines.get(n + 1).map_or(line.end, |l| l.start)
+        } else {
+            line.word_start(k + 1)
+        };
+        // Settle before the next cue, even for short syllables.
+        let (response, damping) = if lens { (0.28_f32, 0.72) } else { (0.25, 0.7) };
+        let span = (next - line.word_start(k)).max(0.01);
+        let response = response.min(1.5 * span);
+        let phase = spring(age.min(response * 0.55), response, damping).min(1.);
+        let rows = self.rows(&words);
+        let old = if newest == 0 || phase == 1. {
             Vec::new()
         } else {
-            self.rows(line, k)
+            self.rows(&words[..newest])
+        };
+        let release = if player
+            .lines
+            .get(n + 1)
+            .is_some_and(|l| l.start >= line.end + 0.8)
+        {
+            ease((line.end + 0.8 - time) / 0.32)
+        } else {
+            1.
         };
         let project = wall(id, if self.sample { 0. } else { self.clock() }, r.size());
         let paper = prefs.colors[1];
@@ -179,23 +222,21 @@ impl Scene<'_> {
         for (departing, list) in [(true, &old), (false, &rows)] {
             for row in list {
                 let i = row.index;
-                if departing && (age >= 0.15 || i >= rows[0].index) {
+                if departing && i >= rows[0].index {
                     continue;
                 }
-                let t = line.times[i];
+                let (source, j) = words[i];
+                let t = source.times[j];
                 let mut pos = row.pos;
                 let mut size = row.size;
-                let mut fade = if departing {
-                    1. - phase
-                } else if k == 0 && age >= 0. {
-                    1.
-                } else {
-                    bounce(time - t as f32)
-                };
-                if !departing
-                    && k > 0
-                    && let Some(prev) = old.iter().find(|r| r.index == i)
-                {
+                let mut fade = release;
+                if departing {
+                    pos.y -= size * phase;
+                    fade *= 1. - phase;
+                } else if i == newest {
+                    pos.y += size * (1. - phase) * 0.65;
+                    fade *= phase;
+                } else if let Some(prev) = old.iter().find(|r| r.index == i) {
                     pos = lerp(prev.pos..=pos, phase);
                     size = lerp(prev.size..=size, phase);
                 }
@@ -203,8 +244,23 @@ impl Scene<'_> {
                     continue;
                 }
                 size *= lerp((if lens { 0.6 } else { 0.3 })..=1., fade);
-                let active = !departing && i == k;
-                fade = fade.min(1.) * if !active && row.boxed { 0.7 } else { 1. };
+                let focus = if i == newest {
+                    1.
+                } else if i + 1 == newest {
+                    1. - phase
+                } else {
+                    0.
+                };
+                let highlight = if row.boxed {
+                    1.
+                } else if id != 0 {
+                    focus
+                } else {
+                    0.
+                };
+                if row.boxed && id == 0 {
+                    fade *= 0.7 + 0.3 * focus;
+                }
                 let rotation = emath::Rot2::from_angle(row.angle);
                 let dir = if word_value(t, 0x2bb0a6367fb7d167) < 0.5 {
                     -1.
@@ -226,7 +282,7 @@ impl Scene<'_> {
                         }
                 };
                 let text_size = row.text.em * size;
-                if row.boxed {
+                if highlight > 0. {
                     let pad = if id == 0 {
                         vec2(0.28, 0.24)
                     } else {
@@ -240,25 +296,27 @@ impl Scene<'_> {
                                 p,
                                 None,
                                 box_size + Vec2::splat(d),
-                                alpha(BG, (0.105 - 0.01 * j as f32) * fade),
+                                alpha(BG, (0.105 - 0.01 * j as f32) * fade * highlight),
                                 |v| warp(v + vec2(0., d * 0.21)),
                             );
                         }
                     }
-                    surface(p, None, box_size, alpha(paper, fade), warp);
+                    surface(p, None, box_size, alpha(paper, fade * highlight), warp);
                 }
-                let color = if row.boxed {
-                    dark
-                } else if active && id == 0 {
-                    accent
-                } else {
-                    alpha(prefs.colors[2], 0.8)
-                };
+                let mut color = alpha(prefs.colors[2], 0.8);
+                if id == 0 {
+                    color = color.lerp_to_gamma(accent, focus);
+                }
+                let color = color.lerp_to_gamma(dark, ease((highlight - 0.25) * 2.));
                 surface(p, Some(row.text.id()), text_size, alpha(color, fade), warp);
                 if let Some(mark) = &row.mark {
-                    let wiggle = emath::Rot2::from_angle(-0.245 * (1. - bounce(time - t as f32)));
+                    let wiggle = emath::Rot2::from_angle(if i == newest {
+                        -0.245 * (1. - phase)
+                    } else {
+                        0.
+                    });
                     let d = vec2(dir * (text_size.x * 0.5 + size * 0.51), 0.);
-                    let shape = vec2(mark.aspect, 1.) * (size * 0.66 / mark.aspect.max(1.));
+                    let shape = vec2(mark.aspect, 1.) * (size * 0.76 / mark.aspect.max(1.));
                     surface(p, Some(mark.id()), shape, alpha(paper, fade), |v| {
                         warp(d + wiggle * v)
                     });

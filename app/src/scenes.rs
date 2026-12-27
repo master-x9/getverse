@@ -93,119 +93,72 @@ fn highlight_and_symbol_selection() {
     assert_eq!(icon("minute"), "clock.fill");
     assert_eq!(icon("पानी।"), "drop.fill");
     assert_eq!(icon("you"), "person.fill");
-}
-
-fn icon(word: &str) -> &'static str {
-    // Strip punctuation by grapheme so trailing vowel signs remain attached.
-    let word = word
-        .unicode_words()
-        .next()
-        .unwrap_or_default()
-        .to_lowercase();
-    match word.as_str() {
-        "alone" | "you" | "your" | "me" => "person.fill",
-        "name" => "signature",
-        "paper" => "newspaper.fill",
-        "lucky" => "clock.arrow.circlepath",
-        "together" | "friends" | "people" => "person.2.fill",
-        "love" | "loved" | "lover" | "heart" | "hearts" | "kiss" | "दिल" | "प्यार" => {
-            "heart.fill"
-        }
-        "broken" | "heartbreak" => "heart.slash.fill",
-        "pencil" | "write" | "writing" | "written" => "pencil",
-        "stars" | "तारे" | "shine" | "shining" | "glow" | "spark" | "galaxy" | "universe"
-        | "soul" | "heaven" | "spirit" | "bright" => "sparkles",
-        "gold" | "golden" | "star" => "star.fill",
-        "magic" => "wand.and.stars",
-        "wait" | "waiting" | "इंतज़ार" => "hourglass",
-        "forever" | "infinity" => "infinity",
-        "minute" | "minutes" | "time" | "clock" | "hour" | "hours" | "समय" => "clock.fill",
-        "slow" | "slows" | "slowly" => "tortoise.fill",
-        "fast" | "faster" => "hare.fill",
-        "down" | "fall" | "falling" => "arrow.down.circle.fill",
-        "up" | "rise" | "rising" => "arrow.up.circle.fill",
-        "away" | "go" | "follow" => "arrow.right.circle.fill",
-        "back" | "return" => "arrow.left.circle.fill",
-        "road" | "street" | "way" => "road.lanes",
-        "night" | "midnight" | "space" | "रात" => "moon.stars.fill",
-        "tonight" | "moon" | "evening" | "dark" | "चाँद" => "moon.fill",
-        "sky" | "skies" | "आसमान" => "cloud.sun.fill",
-        "sun" | "sunshine" | "day" | "sunny" | "light" | "lights" | "summer" | "सूरज" => {
-            "sun.max.fill"
-        }
-        "dawn" | "morning" => "sunrise.fill",
-        "dusk" | "sunset" => "sunset.fill",
-        "rain" | "raining" | "बारिश" => "cloud.rain.fill",
-        "cloud" | "clouds" => "cloud.fill",
-        "thunder" | "storm" => "cloud.bolt.rain.fill",
-        "wind" | "air" | "breeze" | "breath" | "breathe" | "gone" => "wind",
-        "hello" | "goodbye" | "leave" => "hand.wave.fill",
-        "rainbow" => "rainbow",
-        "mist" | "fog" => "cloud.fog.fill",
-        "water" | "tears" | "tear" | "cry" | "crying" | "पानी" => "drop.fill",
-        "ocean" | "sea" | "waves" | "river" | "wave" | "lake" | "नदी" => "water.waves",
-        "snow" | "winter" | "cold" | "ice" => "snowflake",
-        "candle" | "fire" | "flame" | "flames" | "burn" | "burning" | "hot" | "आग" => {
-            "flame.fill"
-        }
-        "lightning" | "power" | "electric" | "energy" | "bolt" => "bolt.fill",
-        "world" | "earth" | "planet" | "दुनिया" => "globe.americas.fill",
-        "town" | "city" | "streets" => "building.2.fill",
-        "home" | "house" | "घर" => "house.fill",
-        "eyes" | "eye" | "look" | "see" | "watch" | "seen" | "आँखें" => "eye.fill",
-        "hold" | "held" | "hand" | "hands" | "stop" => "hand.raised.fill",
-        "touch" | "feel" => "hand.tap.fill",
-        "ear" | "hear" | "hearing" | "listen" | "heard" => "ear",
-        "call" | "phone" | "calling" => "phone.fill",
-        "text" | "message" => "message.fill",
-        "letter" => "envelope.fill",
-        "picture" | "photo" | "camera" => "camera.fill",
-        "loud" | "louder" => "speaker.wave.3.fill",
-        "quiet" | "silence" | "silent" => "speaker.slash.fill",
-        "sing" | "sings" | "singing" | "voice" | "microphone" | "scream" => "music.mic",
-        "bass" | "beat" | "sound" | "vibe" | "vibes" => "waveform",
-        "rhythm" => "metronome.fill",
-        "guitar" => "guitars.fill",
-        "piano" | "keys" => "pianokeys",
-        "record" => "record.circle",
-        "band" => "music.note.list",
-        "radio" => "radio.fill",
-        "dance" | "dances" | "dancing" => "figure.dance",
-        "run" | "running" | "runs" | "chase" => "figure.run",
-        "walk" | "walking" | "walks" => "figure.walk",
-        "song" | "music" | "melody" | "songs" | "गीत" => "music.note",
-        "headphones" => "headphones",
-        "plane" | "flight" | "fly" | "flying" => "airplane",
-        "car" | "drive" | "driving" | "ride" => "car.fill",
-        "bike" | "bicycle" => "bicycle",
-        "bus" => "bus.fill",
-        "ship" => "ferry.fill",
-        "train" => "tram.fill",
-        "boat" | "sail" | "नाव" => "sailboat.fill",
-        "garden" | "bloom" => "camera.macro",
-        "rose" | "flower" | "flowers" | "spring" | "green" | "leaves" | "leaf" | "grass"
-        | "seed" => "leaf.fill",
-        "tree" | "trees" | "forest" => "tree.fill",
-        "mountain" | "mountains" => "mountain.2.fill",
-        "money" | "coin" | "coins" | "dollar" | "dollars" => "dollarsign.circle.fill",
-        "cash" => "banknote.fill",
-        "card" | "paid" => "creditcard.fill",
-        "king" | "queen" | "crown" => "crown.fill",
-        "gift" => "gift.fill",
-        "bell" => "bell.fill",
-        "diamond" | "diamonds" => "diamond.fill",
-        "key" => "key.fill",
-        "unlock" => "lock.open.fill",
-        "anchor" => "anchor",
-        "lock" | "locked" => "lock.fill",
-        "smile" | "happy" | "smiling" => "face.smiling.fill",
-        "dream" | "dreams" | "sleep" | "sleeping" => "moon.zzz.fill",
-        "bird" | "birds" => "bird.fill",
-        "book" | "story" | "read" => "book.fill",
-        "brain" | "mind" | "think" | "thinking" => "brain.fill",
-        _ => "",
+    assert_eq!(icon("You're"), "person.fill");
+    assert_eq!(icon("heart’s"), "heart.fill");
+    assert_eq!(icon("…blue-eyed"), "paintpalette.fill");
+    assert_eq!(icon("Perfect!"), "sparkles");
+    assert_eq!(icon("आँखों"), "eye.fill");
+    assert_eq!(icon("ISHQ"), "heart.fill");
+    assert_eq!(icon("secrets"), "lock.fill");
+    for plain in ["", "the", "and", "a", "is", "…", "❤️"] {
+        assert_eq!(icon(plain), "");
     }
 }
+
+// One native symbol followed by its lyric words, loaded once for every style.
+const SYMBOLS: &str = include_str!("scenes/symbols.txt");
+fn icon(word: &str) -> &'static str {
+    use std::{collections::HashMap, sync::LazyLock};
+    static ICONS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+        let mut icons = HashMap::new();
+        for row in SYMBOLS.lines() {
+            let mut fields = row.split_whitespace();
+            if let Some(symbol) = fields.next() {
+                icons.extend(fields.map(|word| (word, symbol)));
+            }
+        }
+        icons
+    });
+    // Preserve combining marks, and recognize possessives and hyphenated phrases.
+    for part in word.unicode_words() {
+        let lower = part.to_lowercase();
+        let stem = lower.split(['\'', '’']).next().unwrap_or_default();
+        if let Some(name) = ICONS
+            .get(stem)
+            .or_else(|| ICONS.get(stem.strip_suffix('s')?))
+        {
+            return name;
+        }
+    }
+    ""
+}
+
+fn lyric_mark(p: &Painter, text: &str) -> Option<ink::Ink> {
+    let name = icon(text);
+    (!name.is_empty())
+        .then(|| ink::symbol(p, name))
+        .filter(|v| v.aspect > 0.)
+}
+
+#[test]
+fn lyric_symbols_are_unique_and_resolvable() {
+    let ctx = Context::default();
+    let _ = ctx.run(RawInput::default(), |ctx| {
+        let p = ctx.layer_painter(LayerId::background());
+        let mut words = std::collections::HashSet::new();
+        for row in SYMBOLS.lines() {
+            let mut fields = row.split_whitespace();
+            let symbol = fields.next().unwrap();
+            assert!(ink::symbol(&p, symbol).aspect > 0., "{symbol}");
+            assert!(fields.clone().next().is_some());
+            for word in fields {
+                assert!(words.insert(word), "{word}");
+                assert_eq!(icon(word), symbol, "{word}");
+            }
+        }
+    });
+}
+
 // Derive the layout from the word's start time, never the animation clock.
 fn word_value(start: f64, salt: u64) -> f32 {
     let bits = start.to_bits();
