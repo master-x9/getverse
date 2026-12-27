@@ -1,0 +1,77 @@
+<a href="https://getverseapp.vercel.app/"><img width="100%" src="public/social.jpg" alt="Verse — Animated lyrics for Mac"></a>
+
+<p align="center">
+  <a href="https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg"><strong>Download Verse.dmg</strong></a>
+  &nbsp; · &nbsp; <a href="https://getverseapp.vercel.app/#styles">Preview all 19 styles</a>
+  &nbsp; · &nbsp; <a href="https://github.com/master-x9/getverse/releases">Release notes</a>
+</p>
+
+<p align="center">
+  <img alt="macOS 12 or later" src="https://img.shields.io/badge/macOS-12%2B-252530?style=flat-square&logo=apple">
+  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-ARM64-9982ed?style=flat-square">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-ff94ad?style=flat-square"></a>
+</p>
+
+Verse follows the song playing on your Mac and animates each word on your desktop or Lock Screen. Connect Spotify or Apple Music, or play a local recording with a timed lyric file.
+
+[![Six Verse styles showing kinetic type, branches, constellations, notifications, a gliding phrase and a magnetic rose](docs/styles.jpg)](https://getverseapp.vercel.app/#styles)
+
+## Get started
+
+1. Open [Verse.dmg](https://github.com/master-x9/getverse/releases/latest/download/Verse.dmg), drag **Verse** into **Applications**, then eject the disk image.
+2. Open Verse. The gallery starts with a silent demo. Use <kbd>←</kbd> and <kbd>→</kbd> to browse, then press <kbd>Return</kbd> to select a style.
+3. Choose **Connect music** and allow Automation for your player, or drop [Paper Boats.lrc](app/examples/Paper%20Boats.lrc) into the gallery for a 24-second Hindi and English demo.
+4. Under **Lock Screen**, choose your displays. Enable **Show lyrics while unlocked** for a desktop overlay that lets clicks pass through.
+
+> [!IMPORTANT]
+> The download is for Apple silicon Macs running macOS 12 or newer. It is ad hoc signed and has not been notarized by Apple. macOS may block it. Check the [release checksum](https://github.com/master-x9/getverse/releases/latest) or [build from source](#build-from-source).
+
+## Bring your own lyrics
+
+Drop a matching pair like `Song.m4a` and `Song.lrc` into Verse. It reads both line timing and word timing, estimating the intervals between words when only a line timestamp is available.
+
+```text
+[00:02.00]One little boat for every light
+[00:05.00]<00:05.00>Home <00:05.72>before <00:06.44>the <00:06.78>dawn<00:07.60>
+```
+
+Use **Playback** to shift the lyrics in 0.1-second steps. Press <kbd>Space</kbd> in the gallery to pause or resume. **Playback → Style demo** brings back the silent preview.
+
+## Privacy and compatibility
+
+- **Lock Screen** starts enabled for the primary display. Anyone nearby can read the lyrics. Disable it in the menu bar or Lock Screen settings. This feature uses private macOS window APIs and may stop working across OS updates.
+- **Automatic lyrics** sends the title and artist of connected tracks to [LRCLIB](https://lrclib.net/) when local lyrics are missing. Turn it off in Playback before connecting for local lyrics only.
+- **Artwork matching** is optional. It can fetch Spotify covers from `i.scdn.co`. The map style can request Apple Maps tiles for a fixed route in San Francisco. It does not need your location.
+
+## Build from source
+
+Use macOS with Xcode Command Line Tools and a current stable Rust toolchain supporting edition 2024.
+
+```sh
+git clone https://github.com/master-x9/getverse.git
+cd getverse
+cargo test --manifest-path app/Cargo.toml --locked --release
+./app/package.sh
+open Verse.app
+```
+
+<details>
+<summary><strong>Package the drag-and-drop installer</strong></summary>
+
+After building the app, run these commands from the repository root with Python 3 and [dmgbuild](https://github.com/dmgbuild/dmgbuild) installed.
+
+```sh
+dmgbuild -s packaging/dmg.py Verse Verse.dmg
+hdiutil verify Verse.dmg
+shasum -a 256 Verse.dmg
+```
+
+[Installer settings](packaging/dmg.py) place both icons over the standard and Retina backgrounds.
+
+</details>
+
+## Contributing
+
+Start with [the scene renderer](app/src/scenes.rs), [playback and timing](app/src/song.rs), or [the static website](public). For the site, serve `public/` with an HTTP server that supports byte ranges so the video can seek. For animation changes, please include the style name and a short recording using the demo or your own lyrics.
+
+Verse is an independent project inspired by [Verci](https://verci.xyz/). It is not affiliated with Verci, Spotify or Apple. Verse code is available under the [MIT license](LICENSE).

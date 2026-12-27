@@ -1,0 +1,6 @@
+.vercel
+.env*
+.DS_Store
+/Verse.app/
+/app/target/
+*.dmg

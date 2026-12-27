@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.craftanything.verse</string>
+<key>CFBundleName</key><string>Verse</string>
+<key>CFBundleDisplayName</key><string>Verse</string>
+<key>CFBundleExecutable</key><string>verse</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleIconFile</key><string>Verse.icns</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>Verse reads the track and playback position from Spotify or Music to sync lyrics. It can pause and resume playback. Optional color matching reads cover art. Automatic lyrics share the title and artist with LRCLIB.</string>
+</dict></plist>

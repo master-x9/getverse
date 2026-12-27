@@ -1,0 +1,5 @@
+app
+packaging
+Verse.app
+*.dmg
+.env*

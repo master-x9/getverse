@@ -1,0 +1,9 @@
+format = "UDZO"
+files = ["Verse.app"]
+symlinks = {"Applications": "/Applications"}
+icon = "app/Verse.icns"
+background = "packaging/Background.png"
+window_rect = ((160, 140), (660, 428))
+icon_size = 112
+text_size = 14
+icon_locations = {"Verse.app": (163, 224), "Applications": (497, 224)}

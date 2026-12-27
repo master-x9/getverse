@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "group": "Styles",
+      "name": "Ship",
+      "value": "Timestamped words stack on one slowly projected wall. Up to five words remain visible.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10010e5ec"
+    },
+    {
+      "group": "Styles",
+      "name": "Fisheye",
+      "value": "An inverse radial warp enlarges the middle of a stack of at most three words.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x100112278"
+    },
+    {
+      "group": "Styles",
+      "name": "Visual",
+      "value": "Four-word stack with word-specific symbols and half-strength projection.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10011043c"
+    },
+    {
+      "group": "Styles",
+      "name": "Fisheye Visual",
+      "value": "A three-word stack, icons and contrast-aware highlights pass through the same lens.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x100112278"
+    },
+    {
+      "group": "Styles",
+      "name": "Codestyle",
+      "value": "Balanced rows type in with a blinking red cursor, syntax colors and soft older rows.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000bf398"
+    },
+    {
+      "group": "Styles",
+      "name": "Codestyle Visual",
+      "value": "The active typed row adds the most recent matching symbol.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000becf4"
+    },
+    {
+      "group": "Styles",
+      "name": "Branches",
+      "value": "Word nodes branch from a growing curved spine.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000a4540"
+    },
+    {
+      "group": "Styles",
+      "name": "Web",
+      "value": "Up to 48 words form a web around a spider.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10016a2c0"
+    },
+    {
+      "group": "Styles",
+      "name": "Constellation",
+      "value": "Consecutive groups of 14 words form connected stars.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000b6b68"
+    },
+    {
+      "group": "Styles",
+      "name": "Native Design",
+      "value": "Timed message bubbles, alternating sides and place cards.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000473ac"
+    },
+    {
+      "group": "Styles",
+      "name": "Native Design Money",
+      "value": "Payment, wallet, text, map and compact activity layouts react to the words.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x100075b14"
+    },
+    {
+      "group": "Styles",
+      "name": "Native Design Map",
+      "value": "Lyric directions and a moving marker follow a San Francisco route.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000588b0"
+    },
+    {
+      "group": "Styles",
+      "name": "Native Design Notifications",
+      "value": "Stacked banners, widgets, assistant cards and time displays.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10008da94"
+    },
+    {
+      "group": "Styles",
+      "name": "Wall",
+      "value": "Uppercase rows scroll as the letters change weight in singing order.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10015f4a4"
+    },
+    {
+      "group": "Styles",
+      "name": "Butter",
+      "value": "Balanced phrases glide in with a short shine and symbols.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1000b295c"
+    },
+    {
+      "group": "Styles",
+      "name": "Slot Machine",
+      "value": "Short groups roll into place on one line with an independent symbol reel.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10014b388"
+    },
+    {
+      "group": "Styles",
+      "name": "Record",
+      "value": "Concentric dot grooves rotate and form words. The pointer pushes dots away.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x1001269f8"
+    },
+    {
+      "group": "Styles",
+      "name": "Magnetic Rose",
+      "value": "The flower sways, scatters into lyrics and reacts to the pointer.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x10011c2f0"
+    },
+    {
+      "group": "Styles",
+      "name": "Silk",
+      "value": "The previous phrase moves upward and softens while the new phrase comes into focus.",
+      "source": "function 0x1000999b0, function 0x100150904, function 0x100140ea8"
+    },
+    {
+      "group": "Gallery",
+      "name": "Opening size",
+      "value": "1180 × 740",
+      "unit": "pt",
+      "source": "function 0x1000f6b1c"
+    },
+    {
+      "group": "Gallery",
+      "name": "Minimum size",
+      "value": "940 × 620",
+      "unit": "pt",
+      "source": "function 0x1000f6b1c"
+    },
+    {
+      "group": "Gallery",
+      "name": "Adaptive card width",
+      "value": "232–380",
+      "unit": "pt",
+      "source": "function 0x1000e6d28"
+    },
+    {
+      "group": "Gallery",
+      "name": "Column gap",
+      "value": 22,
+      "unit": "pt",
+      "source": "function 0x1000e6d28"
+    },
+    {
+      "group": "Gallery",
+      "name": "Row gap",
+      "value": 28,
+      "unit": "pt",
+      "source": "function 0x1000e6d28"
+    },
+    {
+      "group": "Gallery",
+      "name": "Gallery heading",
+      "value": 22,
+      "unit": "pt",
+      "source": "function 0x1000e6d28"
+    },
+    {
+      "group": "Gallery",
+      "name": "Style heading",
+      "value": 42,
+      "unit": "pt",
+      "source": "function 0x1000e4028"
+    },
+    {
+      "group": "Gallery",
+      "name": "Description size",
+      "value": 14.5,
+      "unit": "pt",
+      "source": "function 0x1000e4028"
+    },
+    {
+      "group": "Gallery",
+      "name": "Card title",
+      "value": 13.5,
+      "unit": "pt",
+      "source": "function 0x1000ea0dc"
+    },
+    {
+      "group": "Gallery",
+      "name": "Group size",
+      "value": 12,
+      "unit": "pt",
+      "source": "function 0x1000e9d28"
+    },
+    {
+      "group": "Gallery",
+      "name": "Group masks",
+      "value": "9–12 iPhone screens, 16–17 Magnetic, 4–8 Motion scenes, remaining Kinetic type",
+      "unit": "",
+      "source": "function 0x1000e489c"
+    },
+    {
+      "group": "Gallery",
+      "name": "Demo palette",
+      "value": "#FFA380 #FCD17A #9EBDFF #DE9EFA",
+      "unit": "",
+      "source": "function 0x100150ea8"
+    },
+    {
+      "group": "Gallery",
+      "name": "Hero height ratio",
+      "value": 0.795,
+      "unit": "",
+      "estimated": true
+    },
+    {
+      "group": "Gallery",
+      "name": "Backdrop",
+      "value": "Grain over a directional gradient fading to black",
+      "unit": "",
+      "estimated": true
+    },
+    {
+      "group": "Timing",
+      "name": "Initial lead",
+      "value": 0.8,
+      "unit": "s",
+      "source": "function 0x100151090"
+    },
+    {
+      "group": "Timing",
+      "name": "Line stride",
+      "value": 1.75,
+      "unit": "s",
+      "source": "function 0x100151090"
+    },
+    {
+      "group": "Timing",
+      "name": "Sung interval",
+      "value": 1.5,
+      "unit": "s",
+      "source": "function 0x100151090"
+    },
+    {
+      "group": "Timing",
+      "name": "Loop fade in",
+      "value": 0.16,
+      "unit": "s",
+      "source": "function 0x100150d70"
+    },
+    {
+      "group": "Timing",
+      "name": "Loop fade out",
+      "value": 0.24,
+      "unit": "s",
+      "source": "function 0x100150d70"
+    },
+    {
+      "group": "Timing",
+      "name": "Live lyric lead",
+      "value": "0.18 s before the word timestamp, adjusted by playback delay",
+      "source": "function 0x100104734"
+    },
+    {
+      "group": "Timing",
+      "name": "Stack limits",
+      "value": "Up to 5 sung words for Ship, 4 for Visual and 3 for either Fisheye style",
+      "source": "function 0x100028974, function 0x10010ae74, function 0x10010dbe4"
+    },
+    {
+      "group": "Timing",
+      "name": "Stack spring",
+      "value": "Ship and Visual use 0.25 s response and 0.70 damping. Both Fisheye styles use 0.28 s and 0.72",
+      "source": "function 0x10010ae74, function 0x10010dbe4"
+    },
+    {
+      "group": "Timing",
+      "name": "Wall motion",
+      "value": "Ship uses 16° yaw, 7° pitch and 3.5% zoom at 0.35, 0.22 and 0.17 rad/s. Visual uses half the amplitude. Other styles use zero",
+      "source": "function 0x10010a2b8, table 0x10019c048"
+    },
+    {
+      "group": "Timing",
+      "name": "Word angle",
+      "value": "The start timestamp sets a fixed angle within ±4.5° for Ship, ±3° for Visual and ±2.5° for Fisheye",
+      "source": "function 0x10010e5ec, function 0x10011043c, function 0x10010f38c"
+    },
+    {
+      "group": "Timing",
+      "name": "Fisheye sampling",
+      "value": "Relative to the center, source radius equals screen radius × (1 + 0.45 × screen radius^2.2)",
+      "source": "function 0x100112278, default.metallib fisheye"
+    },
+    {
+      "group": "Timing",
+      "name": "Step",
+      "value": 0.1,
+      "unit": "s",
+      "source": "function 0x1000cea88"
+    },
+    {
+      "group": "Timing",
+      "name": "Maximum absolute offset",
+      "value": 20,
+      "unit": "s",
+      "source": "function 0x100103070"
+    },
+    {
+      "group": "Timing",
+      "name": "Cursor half cycle",
+      "value": 0.45454545,
+      "unit": "s",
+      "source": "function 0x1000c0f40, 1.1 Hz when idle"
+    },
+    {
+      "group": "Behavior",
+      "name": "Demo weighting",
+      "value": "(alphabetic grapheme count + 2) × (1.7 for the final word, 1 otherwise), normalized per line",
+      "source": "function 0x100151090"
+    },
+    {
+      "group": "Behavior",
+      "name": "Easing",
+      "value": "u³(6u² − 15u + 10), u clamped to 0–1",
+      "source": "function 0x1001500e0"
+    },
+    {
+      "group": "Behavior",
+      "name": "Sync",
+      "value": "round((delay + step) × 10) / 10, clamp ±20. Reset on track change unless enabled for every song",
+      "source": "function 0x100103070, function 0x100103654, function 0x100153140"
+    },
+    {
+      "group": "Behavior",
+      "name": "Player priority",
+      "value": "Spotify, then Music, if playing",
+      "source": "function 0x1000cd0ec"
+    },
+    {
+      "group": "Behavior",
+      "name": "Fonts",
+      "value": "SF Pro, SF Rounded, New York, Helvetica Neue, Avenir Next, Futura, Didot",
+      "source": "function 0x1000c72e4"
+    },
+    {
+      "group": "Behavior",
+      "name": "Phone scenes",
+      "value": "Fixed type and palette",
+      "source": "function 0x1000c6d40, function 0x1000c8610"
+    },
+    {
+      "group": "Behavior",
+      "name": "Phone canvas",
+      "value": "402 × 874",
+      "source": "function 0x1000588b0"
+    },
+    {
+      "group": "Behavior",
+      "name": "San Francisco reference origin",
+      "value": "37.7749, -122.4194",
+      "source": "function 0x100069704"
+    },
+    {
+      "group": "Behavior",
+      "name": "Map controls",
+      "value": "Tilt and expand",
+      "source": "function 0x1000e4bb8"
+    },
+    {
+      "group": "Behavior",
+      "name": "Card proportions",
+      "value": "370 × 223",
+      "source": "function 0x100075b14"
+    },
+    {
+      "group": "Behavior",
+      "name": "Menu",
+      "value": "Pin styles and switch from status menu",
+      "source": "function 0x1000eaac4, function 0x1000fbeb8"
+    },
+    {
+      "group": "Behavior",
+      "name": "Scale range",
+      "value": "70–160%",
+      "estimated": true
+    },
+    {
+      "group": "Behavior",
+      "name": "Scene rendering",
+      "value": "Original drawings. Symbol coverage, particle positions, branch geometry, route, backgrounds and transition curves are approximations.",
+      "estimated": true
+    },
+    {
+      "group": "Timing",
+      "name": "Plain LRC weighting",
+      "value": "Use the count of letter or digit graphemes per word, with a minimum of one. Attach isolated punctuation to the preceding word.",
+      "source": "function 0x1000036fc, function 0x1000043cc"
+    },
+    {
+      "group": "Timing",
+      "name": "Plain LRC interval",
+      "value": "Clamp the time until the next stamp, or 5 seconds for a final line, to 0.2 through 1.2 + 0.18 × total word weight.",
+      "source": "function 0x1000036fc"
+    },
+    {
+      "group": "Timing",
+      "name": "Highlight contrast",
+      "value": "Use black lettering if 0.299R + 0.587G + 0.114B exceeds 0.55 on a 0–1 scale. Otherwise use white.",
+      "source": "function 0x10009c2a0"
+    },
+    {
+      "group": "Timing",
+      "name": "Stack word size",
+      "value": "Scale by the square root of the duration divided by the mean duration, clamped to 0.75–1.55.",
+      "source": "function 0x100114760, function 0x100106038"
+    },
+    {
+      "group": "Timing",
+      "name": "Cursor",
+      "value": "The cursor stays bright during typing for 10–450 ms per word. Idle opacity alternates between 1 and 0.12.",
+      "source": "function 0x1000c0f40"
+    },
+    {
+      "group": "Timing",
+      "name": "Wall stagger",
+      "value": "16–45",
+      "source": "function 0x10015f4a4, function 0x10015b4a4",
+      "unit": "ms"
+    },
+    {
+      "group": "Timing",
+      "name": "Butter stagger",
+      "value": "6–36",
+      "source": "function 0x1000b295c",
+      "unit": "ms"
+    },
+    {
+      "group": "Timing",
+      "name": "Slot Machine stagger",
+      "value": "5–42",
+      "source": "function 0x10014b388, function 0x10014e1e8",
+      "unit": "ms"
+    },
+    {
+      "group": "Behavior",
+      "name": "Code rows",
+      "value": "Up to three words per row. Balance seven words as 3, 2, 2.",
+      "source": "function 0x1000bf398, function 0x1000becf4"
+    },
+    {
+      "group": "Behavior",
+      "name": "Web page",
+      "value": "12 spokes × 4 rings",
+      "source": "function 0x10016a2c0"
+    },
+    {
+      "group": "Behavior",
+      "name": "Star layout",
+      "value": "14 words per group. Test 12 candidate positions per star.",
+      "source": "function 0x1000b6b68"
+    },
+    {
+      "group": "Behavior",
+      "name": "Payment controls",
+      "value": "374 pt panel with a 338 × 44 pt Done region",
+      "source": "function 0x100075b14, function 0x1000710b4"
+    },
+    {
+      "group": "Behavior",
+      "name": "Record grooves",
+      "value": "1,007 inner dots, label rings of 130 and 138 dots, a 369-dot rim and gaps between grooves",
+      "source": "function 0x1001269f8"
+    },
+    {
+      "group": "Behavior",
+      "name": "Artwork color",
+      "value": "40 × 40 sRGB sample with 4,096 groups from the upper four bits of each channel. Require saturation > 0.25 and brightness > 0.30. Maximize count × (saturation + 0.2) × (brightness + 0.2). Fall back to the most common group.",
+      "source": "function 0x1000a285c, function 0x1000a1b78"
+    },
+    {
+      "group": "Behavior",
+      "name": "Word icons",
+      "value": "Timed keyword matches choose symbols. The implementation covers a subset of the reference vocabulary.",
+      "source": "function 0x100176d58, function 0x1000bd34c"
+    }
+  ]
+}

@@ -1,0 +1,1109 @@
+use std::{
+    ffi::{CStr, CString, c_char},
+    io::Read,
+    path::{Path, PathBuf},
+    sync::mpsc,
+    time::{Duration, Instant},
+};
+use unicode_segmentation::UnicodeSegmentation;
+
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
+    pub fn launch_player(i: i32);
+    fn player_json(i: i32, toggle: bool, connecting: bool, buf: *mut u8, len: usize);
+    pub fn menu_set(items: *const c_char);
+    pub fn selection() -> i32;
+    fn choose() -> *const c_char;
+    fn open_audio(file: *const c_char) -> f64;
+    fn seek_audio(time: f64);
+    fn position() -> f64;
+    fn play_audio(on: bool);
+    pub fn awake(on: bool);
+    pub fn overlay_pointer(x: *mut f32, y: *mut f32);
+    pub fn preferences(data: *const c_char) -> *const c_char;
+    fn artwork(file: *const c_char) -> i32;
+    fn player_artwork(i: i32, url: *mut c_char, capacity: usize) -> i32;
+    fn artwork_bytes(bytes: *const u8, length: usize) -> i32;
+}
+#[cfg(not(target_os = "macos"))]
+mod fallback {
+    use super::*;
+    pub unsafe fn launch_player(_: i32) {}
+    pub unsafe fn menu_set(_: *const c_char) {}
+    pub unsafe fn selection() -> i32 {
+        0
+    }
+    pub unsafe fn choose() -> *const c_char {
+        std::ptr::null()
+    }
+    pub unsafe fn open_audio(_: *const c_char) -> f64 {
+        0.
+    }
+    pub unsafe fn seek_audio(_: f64) {}
+    pub unsafe fn position() -> f64 {
+        0.
+    }
+    pub unsafe fn play_audio(_: bool) {}
+    pub unsafe fn awake(_: bool) {}
+    pub unsafe fn preferences(_: *const c_char) -> *const c_char {
+        c"{}".as_ptr()
+    }
+    pub unsafe fn artwork(_: *const c_char) -> i32 {
+        -1
+    }
+}
+#[cfg(not(target_os = "macos"))]
+pub use fallback::*;
+
+#[cfg(target_os = "macos")]
+fn spotify_image(url: &str) -> bool {
+    url.strip_prefix("https://i.scdn.co/image/")
+        .is_some_and(|id| id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+#[cfg(target_os = "macos")]
+fn live_cover(i: usize) -> Option<i32> {
+    let mut buf = [0u8; 512];
+    let value = unsafe { player_artwork(i as i32, buf.as_mut_ptr().cast(), buf.len()) };
+    if i == 1 {
+        return (value >= 0).then_some(value);
+    }
+    // Spotify supplies a cover URL. Only its image service is allowed, without redirects.
+    let url = CStr::from_bytes_until_nul(&buf).ok()?.to_str().ok()?;
+    if !spotify_image(url) {
+        return None;
+    }
+    let response = std::process::Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--silent",
+            "--fail",
+            "--max-time",
+            "7",
+            "--max-filesize",
+            "8388608",
+            url,
+        ])
+        .output()
+        .ok()?;
+    if !response.status.success() {
+        return None;
+    }
+    let value = unsafe { artwork_bytes(response.stdout.as_ptr(), response.stdout.len()) };
+    (value >= 0).then_some(value)
+}
+
+pub const DEMO: [&str; 10] = [
+    "Chase the evening sun",
+    "Under a velvet sky, the trains go by",
+    "We follow stars across the river",
+    "Take my hand, let the city spin",
+    "Every light turns gold as we run",
+    "Two coins in my pocket, one for you",
+    "Dancing on the bridge in the rain",
+    "Leave the world behind, just for tonight",
+    "A paper plane sails into the blue",
+    "Stay until the sound becomes the dawn",
+];
+pub struct Line {
+    pub start: f32,
+    pub words: Vec<String>,
+    pub times: Vec<f64>,
+    pub end: f32,
+}
+impl Line {
+    pub(crate) fn demo(start: f64, text: &str) -> Self {
+        let words: Vec<_> = text.split_whitespace().map(str::to_owned).collect();
+        let mut weights: Vec<_> = words
+            .iter()
+            .map(|word| {
+                word.graphemes(true)
+                    .filter(|g| g.starts_with(char::is_alphabetic))
+                    .count() as f64
+                    + 2.
+            })
+            .collect();
+        if let Some(last) = weights.last_mut() {
+            *last *= 1.7
+        }
+        let sum = weights.iter().sum::<f64>();
+        let mut t = start;
+        let times = weights
+            .into_iter()
+            .map(|weight| {
+                let at = t;
+                t += 1.5 * weight / sum;
+                at
+            })
+            .collect();
+        Self {
+            start: start as f32,
+            words,
+            times,
+            end: (start + 1.5) as f32,
+        }
+    }
+
+    fn from_lrc(start: f64, next: Option<f64>, mut text: &str, original: f64) -> Option<Self> {
+        let mut tokens = Vec::new();
+        let mut marks = Vec::new();
+        while let Some((part, rest)) = text.split_once('<')
+            && let Some((mark, after)) = rest.split_once('>')
+            && let Some(at) = timestamp(mark)
+        {
+            tokens.extend(part.split_whitespace());
+            marks.push((tokens.len(), start + (at - original)));
+            text = after;
+        }
+        tokens.extend(text.split_whitespace());
+        if tokens.is_empty() {
+            return None;
+        }
+        if marks.first().is_some_and(|m| m.1 < start)
+            || marks
+                .windows(2)
+                .any(|m| m[0].0 == m[1].0 || m[0].1 >= m[1].1)
+            || marks
+                .last()
+                .is_some_and(|m| next.is_some_and(|end| m.1 > end))
+        {
+            marks.clear();
+        }
+        if marks.first().is_none_or(|m| m.0 != 0) {
+            marks.insert(0, (0, start));
+        }
+        let weights: Vec<_> = tokens
+            .iter()
+            .map(|word| {
+                word.graphemes(true)
+                    .filter(|g| g.starts_with(char::is_alphanumeric))
+                    .count()
+                    .max(1) as f64
+            })
+            .collect();
+        let mut end = start;
+        let mut words = Vec::<String>::with_capacity(tokens.len());
+        let mut times = Vec::with_capacity(tokens.len());
+        for (i, &(lo, begin)) in marks.iter().enumerate() {
+            let following = marks.get(i + 1);
+            let hi = following.map_or(tokens.len(), |m| m.0);
+            let total = weights[lo..hi].iter().sum::<f64>();
+            let span = if let Some(&(_, at)) = following {
+                at - begin
+            } else {
+                // Verci caps inferred singing time so a long instrumental break stays empty.
+                next.map_or(5., |at| at - begin)
+                    .clamp(0.2, 1.2 + 0.18 * total)
+            };
+            end = begin;
+            for j in lo..hi {
+                // Punctuation extends the preceding word instead of animating separately.
+                if !tokens[j].contains(char::is_alphanumeric)
+                    && let Some(last) = words.last_mut()
+                {
+                    last.push_str(tokens[j]);
+                } else {
+                    words.push(tokens[j].to_owned());
+                    times.push(end);
+                }
+                end += span * (weights[j] / total);
+            }
+        }
+        Some(Self {
+            start: times[0] as f32,
+            words,
+            times,
+            end: end as f32,
+        })
+    }
+
+    pub fn word_start(&self, i: usize) -> f32 {
+        self.times.get(i).map_or(self.end, |&t| t as f32)
+    }
+    pub fn progress(&self, t: f32) -> (usize, f32) {
+        let i = self
+            .times
+            .partition_point(|&x| x as f32 <= t)
+            .saturating_sub(1);
+        let start = self.word_start(i);
+        let end = self.word_start(i + 1);
+        (i, ((t - start) / (end - start).max(0.01)).clamp(0., 1.))
+    }
+    #[cfg(test)]
+    fn text(&self) -> String {
+        self.words.join(" ")
+    }
+}
+fn timestamp(s: &str) -> Option<f64> {
+    let (m, s) = s.split_once(':')?;
+    let seconds = s.parse::<f64>().ok()?;
+    if !(0.0..60.).contains(&seconds) {
+        return None;
+    }
+    let result = m.parse::<u32>().ok()? as f64 * 60. + seconds;
+    (0.0..86400.).contains(&result).then_some(result)
+}
+const LRC_LIMIT: usize = 4 * 1024 * 1024;
+fn parse(input: &str) -> Vec<Line> {
+    if input.len() > LRC_LIMIT {
+        return Vec::new();
+    }
+    let mut remaining = LRC_LIMIT;
+    let mut raw = vec![];
+    let mut offset = 0.;
+    for row in input.trim_start_matches('\u{feff}').lines() {
+        let mut s = row.trim();
+        if let Some(ms) = s
+            .strip_prefix("[offset:")
+            .and_then(|x| x.strip_suffix(']'))
+            .and_then(|x| x.trim().parse::<i32>().ok())
+        {
+            offset = ms as f64 / 1000.;
+            continue;
+        }
+        let mut stamps = vec![];
+        while let Some((stamp, rest)) = s.strip_prefix('[').and_then(|x| x.split_once(']')) {
+            if let Some(t) = timestamp(stamp) {
+                stamps.push(t)
+            }
+            s = rest.trim();
+        }
+        if let Some(&first) = stamps.first() {
+            // A repeated chorus can expand one line into thousands of copies.
+            if s.len() > 16_384 || s.len() > remaining / stamps.len() {
+                return Vec::new();
+            }
+            remaining -= stamps.len() * s.len();
+            raw.extend(stamps.into_iter().map(|t| (t, s, first)));
+        }
+    }
+    raw.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut lines = vec![];
+    let mut it = raw.into_iter().peekable();
+    while let Some((t, text, first)) = it.next() {
+        let next = it.peek().map(|n| n.0 + offset);
+        if let Some(line) = Line::from_lrc(t + offset, next, text, first) {
+            lines.push(line);
+        }
+    }
+    lines
+}
+pub const PLAYERS: [&str; 2] = ["Spotify", "Apple Music"];
+
+#[derive(serde::Deserialize, Default, Clone)]
+#[serde(default)]
+struct Track {
+    state: String,
+    title: String,
+    artist: String,
+    at: f32,
+    duration: f32,
+}
+fn poll(i: usize, toggle: bool, connecting: bool) -> Track {
+    #[cfg(target_os = "macos")]
+    {
+        let mut buf = [0u8; 16384];
+        unsafe { player_json(i as i32, toggle, connecting, buf.as_mut_ptr(), buf.len()) };
+        if let Some(n) = buf.iter().position(|b| *b == 0)
+            && let Ok(t) = serde_json::from_slice(&buf[..n])
+        {
+            return t;
+        }
+    }
+    Track {
+        state: "No response".into(),
+        ..Default::default()
+    }
+}
+fn primary_artist(value: &str) -> &str {
+    value
+        .split([',', '&'])
+        .next()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(value)
+}
+fn song_title(value: &str) -> &str {
+    if let Some((name, suffix)) = value.trim().rsplit_once(" (")
+        && suffix.ends_with(')')
+        && !name.trim().is_empty()
+        && let Some((tag, _)) = suffix.split_once(['.', ' '])
+        && matches!(
+            tag.to_ascii_lowercase().as_str(),
+            "feat" | "ft" | "featuring" | "with" | "from"
+        )
+    {
+        return name.trim();
+    }
+    value.trim()
+}
+fn matched_lyrics(data: &[u8], track: &Track) -> Result<Vec<Line>, String> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Match {
+        track_name: String,
+        artist_name: String,
+        duration: f32,
+        synced_lyrics: String,
+    }
+    let list: Vec<serde_json::Value> =
+        serde_json::from_slice(data).map_err(|_| "Couldn’t read the lyrics response.")?;
+    let title = track.title.trim().to_lowercase();
+    let artist = track.artist.trim().to_lowercase();
+    let mut matches: Vec<_> = list
+        .into_iter()
+        // Some results have a null duration or no timed lyrics.
+        .filter_map(|row| serde_json::from_value::<Match>(row).ok())
+        .filter_map(|v| {
+            let delta = (v.duration - track.duration).abs();
+            if track.duration > 0. && delta > 3. {
+                return None;
+            }
+            let name = v.track_name.trim().to_lowercase();
+            let credit = v.artist_name.trim().to_lowercase();
+            let exact = name == title && credit == artist;
+            let alternate = track.duration > 0.
+                && song_title(&name) == song_title(&title)
+                && (credit == artist
+                    || primary_artist(&credit) == artist
+                    || primary_artist(&artist) == credit);
+            (exact || alternate).then_some((!exact, delta, v.synced_lyrics))
+        })
+        .collect();
+    matches.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+    matches
+        .into_iter()
+        .map(|(_, _, lyrics)| parse(&lyrics))
+        .find(|lines| !lines.is_empty())
+        .ok_or_else(|| "No timed lyrics found. You can open a matching LRC file.".into())
+}
+fn lookup(t: &Track) -> Result<Vec<Line>, String> {
+    let out = std::process::Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--fail",
+            "--silent",
+            "--max-time",
+            "10",
+            "--max-filesize",
+            &LRC_LIMIT.to_string(),
+            "--get",
+            "--user-agent",
+            "Verse/0.1 (macOS timed lyrics)",
+            "--data-urlencode",
+            &format!("track_name={}", song_title(&t.title)),
+            "--data-urlencode",
+            &format!("artist_name={}", primary_artist(&t.artist)),
+            "https://lrclib.net/api/search",
+        ])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err("Couldn’t reach LRCLIB. Retry or open a timed LRC file.".into());
+    }
+    matched_lyrics(&out.stdout, t)
+}
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub enum FileKind {
+    Audio,
+    Lyrics,
+    Cover,
+}
+pub fn file_kind(path: &Path) -> FileKind {
+    let ext = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    match ext.as_str() {
+        "lrc" | "txt" => FileKind::Lyrics,
+        "jpg" | "jpeg" | "png" | "heic" | "webp" => FileKind::Cover,
+        _ => FileKind::Audio,
+    }
+}
+
+pub struct Player {
+    pub lines: Vec<Line>,
+    pub pos: f32,
+    pub duration: f32,
+    pub playing: bool,
+    pub follow: bool,
+    pub audio: bool,
+    pub demo: bool,
+    pub title: String,
+    pub note: String,
+    pub accent: Option<i32>,
+    last: Instant,
+    pub enabled: [bool; 2],
+    pub online: bool,
+    pub states: [String; 2],
+    pub active: Option<usize>,
+    toggle_pending: Option<usize>,
+    request: Option<mpsc::Receiver<[(Track, Instant); 2]>>,
+    lookup: Option<mpsc::Receiver<Result<Vec<Line>, String>>>,
+    cover: Option<mpsc::Receiver<Option<i32>>>,
+    polled: Instant,
+    folder: Option<PathBuf>,
+    track: Track,
+}
+impl Default for Player {
+    fn default() -> Self {
+        let lines = DEMO
+            .iter()
+            .enumerate()
+            .map(|(i, s)| Line::demo(0.8 + i as f64 * 1.75, s))
+            .collect();
+        let now = Instant::now();
+        Self {
+            lines,
+            pos: 0.,
+            duration: 0.8 + DEMO.len() as f32 * 1.75,
+            playing: true,
+            demo: true,
+            follow: false,
+            audio: false,
+            title: "Style demo".into(),
+            note: String::new(),
+            last: now,
+            request: None,
+            polled: now - Duration::from_secs(2),
+            folder: None,
+            track: Track::default(),
+            enabled: [false; 2],
+            online: true,
+            states: Default::default(),
+            active: None,
+            toggle_pending: None,
+            lookup: None,
+            cover: None,
+            accent: None,
+        }
+    }
+}
+impl Player {
+    pub fn seek(&mut self, t: f32) {
+        self.pos = t.clamp(0., self.duration);
+        self.last = Instant::now();
+        if self.audio {
+            unsafe { seek_audio(self.pos as f64) }
+        }
+    }
+    pub fn toggle(&mut self) {
+        if self.follow {
+            self.toggle_pending = self.active;
+        } else {
+            self.playing = !self.playing;
+            self.last = Instant::now();
+            if self.audio {
+                unsafe { play_audio(self.playing) }
+            }
+        }
+    }
+    pub fn reset(&mut self) {
+        unsafe { play_audio(false) };
+        *self = Self {
+            folder: self.folder.take(),
+            online: self.online,
+            ..Self::default()
+        };
+    }
+    pub fn connect(&mut self, enabled: [bool; 2]) {
+        if self.active.is_some_and(|i| enabled[i]) {
+            self.enabled = enabled;
+            self.request = None;
+            self.polled = Instant::now() - Duration::from_secs(1);
+            for (i, state) in self.states.iter_mut().enumerate() {
+                if !enabled[i] {
+                    state.clear()
+                }
+            }
+            return;
+        }
+        self.reset();
+        if !enabled.contains(&true) {
+            return;
+        }
+        self.enabled = enabled;
+        self.follow = true;
+        self.playing = false;
+        self.demo = false;
+        self.lines.clear();
+        self.pos = 0.;
+        self.duration = 0.;
+        self.title = "Waiting for playback".into();
+        self.note = "Allow Automation when macOS asks, then play a song.".into();
+    }
+    pub fn open_player(&mut self, i: usize) {
+        if !self.enabled[i] {
+            let mut enabled = self.enabled;
+            enabled[i] = true;
+            self.connect(enabled);
+        }
+        if self.states[i].is_empty() || self.states[i] == "Closed" {
+            unsafe { launch_player(i as i32) }
+        }
+    }
+    pub fn status(&self, i: usize) -> &str {
+        if !self.enabled[i] {
+            return "Connect";
+        }
+        match self.states[i].as_str() {
+            "" => "Connecting…",
+            "Playing" if self.active == Some(i) && !self.lines.is_empty() => "Synced",
+            state => state,
+        }
+    }
+    pub fn match_artwork(&mut self, enabled: bool) {
+        self.cover = None;
+        #[cfg(target_os = "macos")]
+        if enabled
+            && self.accent.is_none()
+            && let Some(i) = self.active
+        {
+            let (tx, rx) = mpsc::channel();
+            self.cover = Some(rx);
+            std::thread::spawn(move || {
+                let _ = tx.send(live_cover(i));
+            });
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = enabled;
+    }
+    pub fn find_lyrics(&mut self) {
+        self.lookup = None;
+        if self.active.is_none() || !self.lines.is_empty() {
+            return;
+        }
+        if !self.online {
+            self.note = "Automatic lyrics are off.".into();
+            return;
+        }
+        if self.track.artist.trim().is_empty() {
+            self.note = "Waiting for the artist name from your music app.".into();
+            return;
+        }
+        self.note = "Looking for timed lyrics…".into();
+        let track = self.track.clone();
+        let (tx, rx) = mpsc::channel();
+        self.lookup = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(lookup(&track));
+        });
+    }
+    fn update_track(&mut self, readings: [(Track, Instant); 2]) -> bool {
+        self.states = std::array::from_fn(|i| readings[i].0.state.clone());
+        let Some((i, (t, read))) = readings
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (t, _))| !t.title.is_empty())
+            .min_by_key(|(i, (t, _))| {
+                if t.state == "Playing" {
+                    0
+                } else if self.active == Some(*i) {
+                    1
+                } else {
+                    2
+                }
+            })
+        else {
+            self.playing = false;
+            if self.active.is_some() {
+                self.accent = None;
+                self.cover = None;
+            }
+            self.active = None;
+            self.pos = 0.;
+            self.duration = 0.;
+            self.title = "Waiting for playback".into();
+            self.lines.clear();
+            self.lookup = None;
+            self.note = if self.states.iter().any(|v| v == "Allow Automation") {
+                "Allow access in System Settings → Privacy & Security → Automation."
+            } else if self.states.iter().any(|v| v == "No response") {
+                "Waiting for the music app to respond. Check Automation access."
+            } else if self.states.iter().any(|v| v == "Not installed") {
+                "Install the desktop player or connect another music app."
+            } else {
+                "Open your connected music app and play a song."
+            }
+            .into();
+            return false;
+        };
+        let changed = self.active != Some(i)
+            || self.track.title != t.title
+            || self.track.artist != t.artist
+            || self.track.duration != t.duration;
+        let playing = t.state == "Playing";
+        let at = t.at
+            + if playing {
+                read.elapsed().as_secs_f32()
+            } else {
+                0.
+            };
+        // Keep the previous playback clock through small sample jitter.
+        if changed || playing != self.playing || (self.pos - at).abs() > 0.25 {
+            self.last = read;
+            self.track.at = t.at;
+            self.pos = at;
+        }
+        self.playing = playing;
+        if !changed {
+            return false;
+        }
+        self.active = Some(i);
+        self.accent = None;
+        self.cover = None;
+        self.duration = t.duration;
+        self.title = format!("{} — {}", t.title, t.artist);
+        self.lines.clear();
+        self.lookup = None;
+        if let Some(dir) = self.folder.clone() {
+            for name in [format!("{} - {}", t.artist, t.title), t.title.clone()] {
+                let file = dir.join(format!("{name}.lrc"));
+                if file.parent() == Some(dir.as_path()) && file.is_file() && self.lyrics(&file) {
+                    break;
+                }
+            }
+        }
+        self.track = t;
+        self.find_lyrics();
+        true
+    }
+    pub fn tick(&mut self, unlocked: bool) -> bool {
+        let now = Instant::now();
+        let dt = now.duration_since(self.last).as_secs_f32();
+        if self.audio {
+            self.pos = unsafe { position() } as f32
+        } else if self.playing {
+            self.pos = if self.follow {
+                self.track.at + dt
+            } else {
+                (self.pos + dt) % self.duration
+            };
+        }
+        if !self.follow {
+            self.last = now;
+            return false;
+        }
+        let mut changed = false;
+        if let Some(readings) = self.request.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.request = None;
+            changed = self.update_track(readings);
+        }
+        if let Some(accent) = self.cover.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.cover = None;
+            self.accent = accent;
+        }
+        if let Some(result) = self.lookup.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.lookup = None;
+            match result {
+                Ok(lines) => {
+                    self.lines = lines;
+                    self.note = "Timed lyrics from LRCLIB".into();
+                }
+                Err(e) => self.note = e,
+            }
+        }
+        if self.request.is_none()
+            && (self.toggle_pending.is_some()
+                || self.polled.elapsed() >= Duration::from_millis(500))
+        {
+            self.polled = Instant::now();
+            let (tx, rx) = mpsc::channel();
+            self.request = Some(rx);
+            let enabled = self.enabled;
+            let connecting = self
+                .states
+                .each_ref()
+                .map(|s| matches!(s.as_str(), "" | "Closed" | "Not installed"));
+            let toggle = self.toggle_pending.take();
+            std::thread::spawn(move || {
+                let _ = tx.send(std::array::from_fn(|i| {
+                    let t = if enabled[i] && (unlocked || !connecting[i]) {
+                        poll(i, toggle == Some(i), connecting[i])
+                    } else {
+                        Track::default()
+                    };
+                    (t, Instant::now())
+                }));
+            });
+        }
+        changed
+    }
+    fn lyrics(&mut self, path: &Path) -> bool {
+        let mut s = String::new();
+        if !path.is_file()
+            || std::fs::File::open(path)
+                .and_then(|file| file.take(LRC_LIMIT as u64 + 1).read_to_string(&mut s))
+                .is_err()
+        {
+            self.note = "Could not read lyrics. Choose a UTF-8 LRC file.".into();
+            return false;
+        }
+        if s.len() > LRC_LIMIT {
+            self.note = "Choose a lyric file up to 4 MiB.".into();
+            return false;
+        }
+        let lines = parse(&s);
+        if lines.is_empty() {
+            self.note = "No usable timed lyrics. Use [00:01.00] before each short line.".into();
+            return false;
+        }
+        // An idle connection has no track to attach the file to.
+        if self.follow && self.active.is_none() {
+            self.reset();
+        }
+        self.demo = false;
+        self.lookup = None;
+        self.lines = lines;
+        self.folder = path.parent().map(Path::to_owned);
+        if !self.follow && !self.audio {
+            self.title = path
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into();
+            self.duration = (self.lines.last().unwrap().end + 0.25).max(0.1);
+            self.seek(0.);
+        }
+        self.note.clear();
+        true
+    }
+    pub fn pick(&mut self) -> bool {
+        let path = unsafe { choose() };
+        if path.is_null() {
+            return false;
+        }
+        self.load(Path::new(
+            unsafe { CStr::from_ptr(path) }.to_string_lossy().as_ref(),
+        ))
+    }
+    // Return whether a new playback clock replaced the previous one.
+    pub fn load(&mut self, path: &Path) -> bool {
+        let Ok(file) = CString::new(path.to_string_lossy().as_bytes()) else {
+            return false;
+        };
+        match file_kind(path) {
+            FileKind::Lyrics => self.lyrics(path) && !self.follow && !self.audio,
+            FileKind::Cover => {
+                let c = unsafe { artwork(file.as_ptr()) };
+                self.note = if c < 0 {
+                    "Could not read artwork".into()
+                } else {
+                    self.cover = None;
+                    self.accent = Some(c);
+                    "Artwork color ready".into()
+                };
+                false
+            }
+            FileKind::Audio => {
+                let d = unsafe { open_audio(file.as_ptr()) };
+                if d <= 0. {
+                    self.note = "Choose timed lyrics, audio or a cover image.".into();
+                    return false;
+                }
+                self.duration = d as f32;
+                if self.follow {
+                    self.enabled = [false; 2];
+                    self.request = None;
+                    self.active = None;
+                    self.lookup = None;
+                    self.cover = None;
+                    self.toggle_pending = None;
+                    self.lines.clear();
+                }
+                self.follow = false;
+                self.pos = 0.;
+                self.title = path
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into();
+                if self.audio || self.demo {
+                    self.lines.clear();
+                    self.demo = false;
+                }
+                self.audio = true;
+                self.playing = true;
+                self.note.clear();
+                self.track = Track::default();
+                unsafe { play_audio(true) };
+                let art = unsafe { artwork(file.as_ptr()) };
+                self.accent = (art >= 0).then_some(art);
+                let lrc = path.with_extension("lrc");
+                if lrc.exists() {
+                    self.lyrics(&lrc);
+                } else if self.lines.is_empty() {
+                    self.note = "Open timed lyrics to go with this audio.".into()
+                }
+                true
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn cover_colour_prefers_popular_vivid_pixels_and_can_fall_back_to_grey() {
+        let sample = |background, swatch, width| {
+            let image = image::RgbImage::from_fn(40, 40, |x, _| {
+                image::Rgb(if x < width { swatch } else { background })
+            });
+            let mut png = std::io::Cursor::new(Vec::new());
+            image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+            let bytes = png.into_inner();
+            unsafe { artwork_bytes(bytes.as_ptr(), bytes.len()) }
+        };
+        assert_eq!(sample([30, 160, 210], [255, 0, 0], 1), 0x1ea0d2);
+        assert_eq!(sample([10; 3], [225, 80, 40], 12), 0xe15028);
+        assert_eq!(sample([135; 3], [230; 3], 5), 0x878787);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn spotify_covers_only_accept_image_ids_on_the_image_host() {
+        let id = "a".repeat(40);
+        assert!(spotify_image(&format!("https://i.scdn.co/image/{id}")));
+        for url in [
+            "https://i.scdn.co/image/",
+            "https://i.scdn.co/image/../../other",
+            "https://i.scdn.co.example.org/image/abc",
+            "file:///tmp/cover.png",
+        ] {
+            assert!(!spotify_image(url));
+        }
+    }
+
+    #[test]
+    fn local_lyrics_take_priority_when_a_matching_track_starts() {
+        let mut p = Player::default();
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Paper Boats.lrc");
+        assert!(p.load(&example));
+        assert_eq!(p.lines.len(), 8);
+        assert_eq!(p.lines[0].word_start(2), 1.24);
+        assert_eq!(p.duration, 24.25);
+        p.connect([true, false]);
+        let track = Track {
+            state: "Playing".into(),
+            title: "Paper Boats".into(),
+            artist: "Verse".into(),
+            duration: 25.,
+            at: 11.8,
+        };
+        let now = Instant::now();
+        assert!(p.update_track([(track, now), (Track::default(), now)]));
+        assert!(p.online && p.lookup.is_none());
+        assert_eq!(p.lines.len(), 8);
+        assert_eq!(p.duration, 25.);
+        assert_eq!(p.status(0), "Synced");
+    }
+
+    #[test]
+    fn standalone_import_survives_a_missing_player_and_bad_replacements() {
+        let path = std::env::temp_dir().join(format!("verse-{}-import.lrc", std::process::id()));
+        std::fs::File::create_new(&path).unwrap();
+        std::fs::write(&path, "[00:00]एक दो\n[00:02]three <00:03>four").unwrap();
+        let mut player = Player::default();
+        player.connect([true, false]);
+        assert!(player.load(&path));
+        assert!(!player.demo && !player.follow);
+        player.seek(3.1);
+        player.tick(true);
+        assert_eq!(player.lines[1].progress(player.pos).0, 1);
+        assert_eq!(player.lines[0].text(), "एक दो");
+        for bad in [
+            b"plain words".as_slice(),
+            &[255, 0],
+            &vec![b'a'; LRC_LIMIT + 1],
+        ] {
+            std::fs::write(&path, bad).unwrap();
+            assert!(!player.load(&path));
+            assert!(!player.note.is_empty());
+            assert_eq!(player.lines[1].text(), "three four");
+            assert!(player.pos >= 3.1);
+        }
+        std::fs::remove_file(&path).unwrap();
+        assert!(!player.load(&path));
+        assert_eq!(player.lines.len(), 2);
+    }
+
+    #[test]
+    fn repeated_chorus_cannot_expand_past_file_limit() {
+        let row = "[00:01]".repeat(1025) + &"x".repeat(4096);
+        assert!(parse(&row).is_empty());
+    }
+    #[test]
+    fn lrc_uses_sung_letters_and_leaves_room_for_instrumentals() {
+        let lines = parse("[00:01]a! bee 42\n[00:18]one two\n[00:18.05]short");
+        assert_eq!(lines[0].end, 3.28);
+        assert_eq!(lines[0].word_start(1), 1.38);
+        assert_eq!(lines[0].word_start(2), 2.52);
+        assert_eq!(lines[0].progress(12.), (2, 1.));
+        assert_eq!(lines[1].end, 18.2);
+        assert_eq!(lines[2].end, 20.15);
+        assert_eq!(
+            parse("[00:01]a really long phrase with a lot of letters")[0].end,
+            6.
+        );
+        assert_eq!(parse("[00:01]é e\u{0301}\n[00:02]go")[0].word_start(1), 1.5);
+    }
+
+    #[test]
+    fn enhanced_lrc_keeps_partial_timestamps_repeats_and_terminal_marks() {
+        let lines = parse(
+            "[offset:+100]\n[00:01][00:11]one <00:02>two three<00:04>\n[00:20]<00:20.1>go<00:20.8>",
+        );
+        for (line, shift) in lines.iter().zip([0., 10.]) {
+            assert_eq!(line.words, ["one", "two", "three"]);
+            assert_eq!(line.word_start(0), 1.1 + shift);
+            assert_eq!(line.word_start(1), 2.1 + shift);
+            assert_eq!(line.word_start(2), 2.85 + shift);
+            assert_eq!(line.end, 4.1 + shift);
+        }
+        assert_eq!(lines[2].start, 20.2);
+        assert_eq!(lines[2].end, 20.9);
+        let broken = parse("[00:01]<00:09>a <00:02>b\n[00:03]c");
+        assert_eq!(broken[0].word_start(0), 1.);
+        assert!(broken[0].word_start(1) < 3.);
+    }
+
+    #[test]
+    fn active_playhead_ignores_jitter_and_snaps_on_pause_or_seek() {
+        let mut p = Player {
+            online: false,
+            ..Player::default()
+        };
+        let sample = |state: &str, at| {
+            [
+                (
+                    Track {
+                        title: "Test".into(),
+                        state: state.into(),
+                        at,
+                        ..Track::default()
+                    },
+                    Instant::now(),
+                ),
+                (Track::default(), Instant::now()),
+            ]
+        };
+        assert!(p.update_track(sample("Playing", 5.)));
+        let before = p.pos;
+        assert!(!p.update_track(sample("Playing", 4.82)));
+        assert_eq!(p.pos, before);
+        assert!(!p.update_track(sample("Playing", 3.)));
+        assert!((p.pos - 3.).abs() < 0.05);
+        assert!(!p.update_track(sample("Paused", 3.1)));
+        assert_eq!(p.pos, 3.1);
+    }
+
+    #[test]
+    fn incomplete_search_results_do_not_hide_a_timed_match() {
+        let track = Track {
+            title: "Naah".into(),
+            artist: "Harrdy Sandhu".into(),
+            duration: 190.,
+            ..Default::default()
+        };
+        let results = br#"[
+            {"trackName":"Naah","artistName":"Harrdy Sandhu, Jaani","duration":null,"syncedLyrics":"[00:01]other version"},
+            {"trackName":"Naah","artistName":"Harrdy Sandhu","duration":190,"syncedLyrics":""},
+            {"trackName":"Naah","artistName":"Harrdy Sandhu","duration":191,"syncedLyrics":"[00:01]test line"}
+        ]"#;
+        assert_eq!(
+            matched_lyrics(results, &track).unwrap()[0].text(),
+            "test line"
+        );
+        assert!(matched_lyrics(b"not JSON", &track).is_err());
+    }
+
+    #[test]
+    fn alternate_credits_need_matching_title_artist_and_duration() {
+        let track = Track {
+            title: "Example (Feat. Guest)".into(),
+            artist: "Singer, Guest".into(),
+            duration: 180.,
+            ..Track::default()
+        };
+        let results = br#"[
+            {"trackName":"Example","artistName":"Different","duration":180,"syncedLyrics":"[00:01]other artist"},
+            {"trackName":"Example (Live)","artistName":"Singer","duration":180,"syncedLyrics":"[00:01]other recording"},
+            {"trackName":"Example","artistName":"Singer","duration":184,"syncedLyrics":"[00:01]other duration"},
+            {"trackName":"Example","artistName":"Singer","duration":182,"syncedLyrics":"[00:01]right one !"}
+        ]"#;
+        assert_eq!(
+            matched_lyrics(results, &track).unwrap()[0].words,
+            ["right", "one!"]
+        );
+        assert!(
+            matched_lyrics(
+                results,
+                &Track {
+                    duration: 0.,
+                    ..track
+                }
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn players_and_lyrics() {
+        let mut player = Player {
+            online: false,
+            ..Player::default()
+        };
+        player.connect([true, true]);
+        let track = |state: &str, title: &str| {
+            (
+                Track {
+                    state: state.into(),
+                    title: title.into(),
+                    artist: "Artist".into(),
+                    duration: 132.,
+                    at: 40.,
+                },
+                Instant::now(),
+            )
+        };
+        assert!(player.update_track([track("Paused", "A"), track("Playing", "B")]));
+        assert_eq!(player.active, Some(1));
+        assert!(player.lookup.is_none() && !player.online);
+        assert!(player.pos >= 40. && player.playing);
+        assert!(!player.update_track([track("Paused", "A"), track("Paused", "B")]));
+        assert_eq!(player.active, Some(1));
+        assert!(player.update_track([track("Playing", "A"), track("Playing", "B")]));
+        assert_eq!(player.active, Some(0));
+        let list=br#"[{"artistName":"Artist","trackName":"A","duration":142,"syncedLyrics":"[00:05]wrong version"},
+            {"artistName":"Artist","trackName":"A","duration":132,"syncedLyrics":"[00:01]first line"}]"#;
+        player.lines = matched_lyrics(list, &player.track).unwrap();
+        assert_eq!(player.lines[0].text(), "first line");
+        assert_eq!(player.status(0), "Synced");
+        player.connect([true, false]);
+        assert_eq!(player.status(1), "Connect");
+        assert_eq!(player.status(0), "Synced");
+        player.connect([true, true]);
+        assert!(!player.update_track([track("Paused", "A"), track("Closed", "")]));
+        assert!(!player.playing && !player.lines.is_empty());
+        player.update_track([track("Closed", ""), track("Playing", "B")]);
+        assert!(player.lines.is_empty() && matched_lyrics(list, &player.track).is_err());
+        player.update_track([track("Closed", ""), track("Allow Automation", "")]);
+        assert_eq!((player.pos, player.duration), (0., 0.));
+        assert!(player.note.contains("Automation") && player.active.is_none());
+        player.connect([false, false]);
+        assert!(player.demo && !player.follow);
+    }
+    #[test]
+    fn timing() {
+        let p = Player::default();
+        assert_eq!(p.lines[1].start, 2.55);
+        assert!((p.lines[0].times[1] - 0.8 - 1.5 * 7. / (7. + 5. + 9. + 8.5)).abs() < 0.001);
+        let v = parse("[offset:-100]\n[00:02.50]<00:02.5>a <00:03.0>b\n[00:00][00:05]one two");
+        assert_eq!(v.len(), 3);
+        assert_eq!(v[1].progress(3.).0, 1);
+        assert_eq!(v[1].times[1], 2.9);
+        assert!(parse("[ar:Artist]\n[00:NaN]no").is_empty())
+    }
+}
