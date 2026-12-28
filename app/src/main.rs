@@ -7,6 +7,7 @@ use std::{
 mod ink;
 #[cfg(target_os = "macos")]
 mod lock;
+mod roman;
 mod scenes;
 mod sky;
 mod song;
@@ -96,6 +97,7 @@ struct Prefs {
     expanded: bool,
     players: [bool; 2],
     online: bool,
+    roman: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -117,6 +119,7 @@ impl Default for Prefs {
             expanded: false,
             players: [false; 2],
             online: true,
+            roman: true,
         }
     }
 }
@@ -468,6 +471,7 @@ impl App {
         });
         let mut player = Player::default();
         player.online = prefs.online;
+        player.roman = prefs.roman;
         if prefs.players.contains(&true) {
             player.connect(prefs.players)
         }
@@ -576,7 +580,12 @@ impl App {
         self.top = true
     }
     fn current(&self) -> f32 {
-        self.player.pos - self.prefs.delay + if self.player.demo { 0. } else { 0.18 }
+        let lead = if self.player.demo || self.player.follow {
+            0.
+        } else {
+            0.18
+        };
+        self.player.pos - self.prefs.delay + lead
     }
     fn preview(&mut self, ui: &Ui, p: &Painter, r: Rect) {
         if self.player.can_retry_lyrics() {
@@ -1325,7 +1334,7 @@ impl App {
         }
 
         ui.add_space(2.);
-        Self::lyrics_setting(ui, player, tint);
+        Self::lyrics_setting(ui, player, tint, false);
         ui.separator();
         let prefs = &mut self.prefs;
         ui.horizontal(|ui| {
@@ -1390,11 +1399,19 @@ impl App {
         }
     }
 
-    fn lyrics_setting(ui: &mut Ui, player: &mut Player, tint: Color32) {
+    fn lyrics_setting(ui: &mut Ui, player: &mut Player, tint: Color32, playback: bool) {
         if switch(ui, &mut player.online, "Automatic lyrics", tint) {
             player.find_lyrics()
         }
         ui.label(RichText::new("Verse checks local LRC files first. When enabled, it sends the title and artist to LRCLIB.").size(12.5).color(alpha(W, 0.66)));
+        if (playback || player.has_alternate_script())
+            && switch(ui, &mut player.roman, "Hinglish / Roman script", tint)
+        {
+            player.switch_script();
+        }
+        if playback {
+            ui.small("Show Hindi, Punjabi and Urdu in English letters for automatic lyrics.");
+        }
     }
     fn settings(&mut self, ctx: &Context, previous_tab: usize) {
         let tab = self.tab;
@@ -1510,7 +1527,7 @@ impl App {
             {
                 player.note = format!("Could not open Automation settings. {error}");
             }
-            Self::lyrics_setting(ui, player, status_color("Synced"));
+            Self::lyrics_setting(ui, player, status_color("Synced"), true);
             ui.separator();
             ui.label(RichText::new(&player.title).font(bold(16.)));
             if !player.note.is_empty() {
@@ -1807,6 +1824,7 @@ impl eframe::App for App {
         }
         self.prefs.players = self.player.enabled;
         self.prefs.online = self.player.online;
+        self.prefs.roman = self.player.roman;
         if full != self.full {
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.full))
         }
@@ -2394,11 +2412,12 @@ fn a_paused_gap_shows_when_the_next_line_starts() {
 }
 
 #[test]
-fn live_lead_and_custom_delay_move_the_same_word_boundary() {
+fn connected_lyrics_use_the_player_clock_and_respect_custom_delay() {
     let ctx = Context::default();
     let mut app = App::new(&ctx, Some("test.png".into()));
     let rect = Rect::from_min_size(Pos2::ZERO, vec2(800., 340.));
     app.player.demo = false;
+    app.player.follow = true;
     app.player.lines = vec![song::Line::demo(3., "left right")];
     let mut words = |at, delay| {
         app.player.seek(at);
@@ -2414,12 +2433,16 @@ fn live_lead_and_custom_delay_move_the_same_word_boundary() {
         );
         stack_words(&app, &ctx, &out.shapes, false).len()
     };
-    assert_eq!(words(2.8, 0.), 0);
-    assert_eq!(words(2.95, 0.), 1);
-    assert_eq!(words(2.95, 0.3), 0);
-    assert_eq!(words(3.25, 0.3), 1);
+    assert_eq!(words(2.99, 0.), 0);
+    assert_eq!(words(3.10, 0.), 1);
+    assert_eq!(words(3.25, 0.3), 0);
+    assert_eq!(words(3.40, 0.3), 1);
     assert_eq!(words(4.25, 0.3), 2);
     assert_eq!(words(5.8, 0.3), 0);
+    app.player.follow = false;
+    app.prefs.delay = 0.;
+    app.player.seek(2.95);
+    assert!((app.current() - 3.13).abs() < 0.001);
 }
 
 #[test]

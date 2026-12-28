@@ -1,3 +1,4 @@
+use crate::roman;
 use eframe::egui::{Color32, ColorImage, Context, ImageData, TextureHandle, TextureOptions};
 use std::{
     ffi::{CStr, CString, c_char},
@@ -244,7 +245,7 @@ impl Line {
             } else {
                 // Cap inferred singing time so a long instrumental break stays empty.
                 next.map_or(5., |at| at - begin)
-                    .clamp(0.2, 1.2 + 0.18 * total)
+                    .clamp(0., 1.2 + 0.18 * total)
             };
             end = begin;
             for j in lo..hi {
@@ -296,7 +297,15 @@ fn timestamp(s: &str) -> Option<f64> {
     (0.0..86400.).contains(&result).then_some(result)
 }
 const LRC_LIMIT: usize = 4 * 1024 * 1024;
+enum Script {
+    Local,
+    Original,
+    Roman,
+}
 fn parse(input: &str) -> Vec<Line> {
+    parse_lrc(input, Script::Local)
+}
+fn parse_lrc(input: &str, script: Script) -> Vec<Line> {
     if input.len() > LRC_LIMIT {
         return Vec::new();
     }
@@ -330,11 +339,29 @@ fn parse(input: &str) -> Vec<Line> {
         }
     }
     raw.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if !matches!(script, Script::Local) {
+        // Bilingual files sometimes supply both spellings at the same cue.
+        for group in raw.chunk_by_mut(|a, b| a.0 == b.0) {
+            if group.len() > 1
+                && let Some(native) = group.iter().find(|row| roman::supported(row.1)).copied()
+                && let Some(latin) = group.iter().find(|row| roman::latin(row.1)).copied()
+            {
+                group.fill(if matches!(script, Script::Roman) {
+                    latin
+                } else {
+                    native
+                });
+            }
+        }
+        raw.dedup();
+    }
     let mut lines = vec![];
     let mut symbols = crate::symbols::Selector::default();
     let mut it = raw.into_iter().peekable();
     while let Some((t, text, first)) = it.next() {
         let next = it.peek().map(|n| n.0 + offset);
+        let converted = matches!(script, Script::Roman).then(|| roman::line(text));
+        let text = converted.as_deref().unwrap_or(text);
         if let Some(line) = Line::from_lrc(t + offset, next, text, first, &mut symbols) {
             lines.push(line);
         }
@@ -396,7 +423,11 @@ enum LyricsError {
     RateLimited(u64),
     Final(&'static str),
 }
-type LyricsResult = Result<Vec<Line>, LyricsError>;
+struct Lyrics {
+    original: Vec<Line>,
+    roman: Option<Vec<Line>>,
+}
+type LyricsResult = Result<Lyrics, LyricsError>;
 
 // Dropping this state on a track change cancels both pending retries and late results.
 enum Lookup {
@@ -424,6 +455,15 @@ fn matched_lyrics(data: &[u8], track: &Track) -> LyricsResult {
         .filter_map(|v| {
             let delta = (v.duration - track.duration).abs();
             let name = v.track_name.trim().to_lowercase();
+            let name = [
+                " (romanized)",
+                " (romanised)",
+                " (hinglish)",
+                " - romanized",
+            ]
+            .into_iter()
+            .find_map(|tag| name.strip_suffix(tag))
+            .unwrap_or(&name);
             let credit = v.artist_name.trim().to_lowercase();
             let exact = name == title && credit == artist;
             // Players and lyric providers can count different amounts of outro silence.
@@ -433,31 +473,74 @@ fn matched_lyrics(data: &[u8], track: &Track) -> LyricsResult {
                 return None;
             }
             let alternate = track.duration > 0.
-                && song_title(&name) == song_title(&title)
+                && song_title(name) == song_title(&title)
                 && (credit == artist
                     || primary_artist(&credit) == artist
                     || primary_artist(&artist) == credit);
-            (exact || alternate).then_some(((fallback, !exact), delta, v.synced_lyrics))
+            // A one-second difference can be rounding. Larger gaps may be another cut.
+            let gap = if track.duration > 0. {
+                delta.ceil().max(1.) as u32
+            } else {
+                0
+            };
+            let word_timed = v.synced_lyrics.split('<').skip(1).any(|part| {
+                part.split_once('>')
+                    .and_then(|(mark, _)| timestamp(mark))
+                    .is_some()
+            });
+            (exact || alternate).then_some(((gap, !word_timed, !exact), delta, v.synced_lyrics))
         })
         .collect();
     matches.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-    matches
-        .into_iter()
-        .filter_map(|((fallback, _), _, lyrics)| {
-            let lines = parse(&lyrics);
-            if fallback
-                && lines
-                    .last()
-                    .is_some_and(|line| line.start >= track.duration)
-            {
-                return None;
-            }
-            Some(lines)
+    let timed = |text: &str| {
+        let lines = parse_lrc(text, Script::Original);
+        let last = lines.last()?;
+        if track.duration > 0. && last.start >= track.duration {
+            return None;
+        }
+        Some(lines)
+    };
+    let mut candidates = matches.into_iter();
+    let (timing, text, original) = candidates
+        .find_map(|((gap, line_only, _), _, text)| {
+            let lines = timed(&text)?;
+            Some(((gap, line_only), text, lines))
         })
-        .find(|lines| !lines.is_empty())
         .ok_or(LyricsError::Final(
             "No timed match on LRCLIB. Open a matching LRC file.",
-        ))
+        ))?;
+    let native = roman::supported(&text);
+    if native || roman::latin(&text) {
+        // Keep word cues and reject partial or differently timed versions.
+        let other = candidates
+            .take_while(|((gap, line_only, _), _, _)| (*gap, *line_only) == timing)
+            .filter(|(_, _, candidate)| {
+                if native {
+                    roman::latin(candidate)
+                } else {
+                    roman::supported(candidate)
+                }
+            })
+            .filter_map(|(_, _, candidate)| timed(&candidate))
+            .find(|lines| {
+                lines.len().abs_diff(original.len()) * 4 <= original.len().max(lines.len())
+                    && (lines[0].start - original[0].start).abs() <= 2.
+                    && (lines.last().unwrap().start - original.last().unwrap().start).abs() <= 2.
+            });
+        if let Some(other) = other {
+            let (original, latin) = if native {
+                (original, other)
+            } else {
+                (other, original)
+            };
+            return Ok(Lyrics {
+                original,
+                roman: Some(latin),
+            });
+        }
+    }
+    let roman = native.then(|| parse_lrc(&text, Script::Roman));
+    Ok(Lyrics { original, roman })
 }
 
 fn lookup_error(exit: Option<i32>, status: &[u8]) -> LyricsError {
@@ -549,8 +632,11 @@ pub struct Player {
     pub note: String,
     art: Option<Artwork>,
     last: Instant,
+    drift: f32,
     pub enabled: [bool; 2],
     pub online: bool,
+    pub roman: bool,
+    alternate: Option<Vec<Line>>,
     pub states: [String; 2],
     pub active: Option<usize>,
     toggle_pending: Option<usize>,
@@ -582,6 +668,7 @@ impl Default for Player {
             title: "Style demo".into(),
             note: String::new(),
             last: now,
+            drift: 0.,
             request: None,
             polled: now - Duration::from_secs(2),
             rechecking: false,
@@ -589,6 +676,8 @@ impl Default for Player {
             track: Track::default(),
             enabled: [false; 2],
             online: true,
+            roman: true,
+            alternate: None,
             states: Default::default(),
             active: None,
             toggle_pending: None,
@@ -623,6 +712,7 @@ impl Player {
         *self = Self {
             folder: self.folder.take(),
             online: self.online,
+            roman: self.roman,
             ..Self::default()
         };
     }
@@ -710,6 +800,14 @@ impl Player {
                 .limited_until
                 .is_none_or(|until| Instant::now() >= until)
     }
+    pub fn has_alternate_script(&self) -> bool {
+        self.alternate.is_some()
+    }
+    pub fn switch_script(&mut self) {
+        if let Some(other) = &mut self.alternate {
+            std::mem::swap(&mut self.lines, other);
+        }
+    }
     pub fn find_lyrics(&mut self) {
         self.start_lookup(0);
     }
@@ -759,8 +857,12 @@ impl Player {
         self.lookup = None;
         let delays = [2, 8, 30];
         let (message, delay) = match result {
-            Ok(lines) => {
-                self.lines = lines;
+            Ok(lyrics) => {
+                self.lines = lyrics.original;
+                self.alternate = lyrics.roman;
+                if self.roman {
+                    self.switch_script();
+                }
                 self.note = "Timed lyrics from LRCLIB".into();
                 return;
             }
@@ -834,6 +936,7 @@ impl Player {
             self.duration = 0.;
             self.title = "Waiting for playback".into();
             self.lines.clear();
+            self.alternate = None;
             self.lookup = None;
             self.note = if self.states.iter().any(|v| v == "Allow Automation") {
                 "Allow access in System Settings → Privacy & Security → Automation."
@@ -858,11 +961,16 @@ impl Player {
             } else {
                 0.
             };
-        // Keep the previous playback clock through small sample jitter.
-        if changed || playing != self.playing || (self.pos - at).abs() > 0.25 {
+        let error = at - self.pos;
+        if changed || !playing || !self.playing || error.abs() > 0.25 {
             self.last = read;
             self.track.at = t.at;
             self.pos = at;
+            self.drift = 0.;
+        } else {
+            self.last = Instant::now();
+            self.track.at = self.pos;
+            self.drift = if error.abs() < 0.02 { 0. } else { error };
         }
         self.playing = playing;
         if !changed {
@@ -874,6 +982,7 @@ impl Player {
         self.duration = t.duration;
         self.title = format!("{} — {}", t.title, t.artist);
         self.lines.clear();
+        self.alternate = None;
         self.lookup = None;
         if let Some(dir) = self.folder.clone() {
             for name in [format!("{} - {}", t.artist, t.title), t.title.clone()] {
@@ -887,6 +996,10 @@ impl Player {
         self.find_lyrics();
         true
     }
+    fn live_position(&self, dt: f32) -> f32 {
+        // Ease small corrections into playback without replaying a word.
+        self.track.at + dt + self.drift.clamp(-0.2 * dt, 0.2 * dt)
+    }
     pub fn tick(&mut self, unlocked: bool) -> bool {
         let now = Instant::now();
         let dt = now.duration_since(self.last).as_secs_f32();
@@ -894,7 +1007,7 @@ impl Player {
             self.pos = unsafe { position() } as f32
         } else if self.playing {
             self.pos = if self.follow {
-                self.track.at + dt
+                self.live_position(dt)
             } else if self.demo {
                 (self.pos + dt) % DEMO_LOOP
             } else {
@@ -915,10 +1028,16 @@ impl Player {
             self.art = art;
         }
         self.tick_lyrics(now);
+        let interval = if self.rechecking {
+            80
+        } else if self.playing {
+            250
+        } else {
+            500
+        };
         if self.request.is_none()
             && (self.toggle_pending.is_some()
-                || self.polled.elapsed()
-                    >= Duration::from_millis(if self.rechecking { 80 } else { 500 }))
+                || self.polled.elapsed() >= Duration::from_millis(interval))
         {
             self.polled = Instant::now();
             let (tx, rx) = mpsc::channel();
@@ -968,6 +1087,7 @@ impl Player {
         self.demo = false;
         self.lookup = None;
         self.lines = lines;
+        self.alternate = None;
         self.folder = path.parent().map(Path::to_owned);
         if !self.follow && !self.audio {
             self.title = path
@@ -1024,6 +1144,7 @@ impl Player {
                     self.cover = None;
                     self.toggle_pending = None;
                     self.lines.clear();
+                    self.alternate = None;
                 }
                 self.follow = false;
                 self.pos = 0.;
@@ -1114,7 +1235,15 @@ mod tests {
             lookup_error(Some(22), b"403"),
             LyricsError::Final(_)
         ));
-        deliver(&mut player, 0, now, Ok(parse("[00:01]recovered")));
+        deliver(
+            &mut player,
+            0,
+            now,
+            Ok(Lyrics {
+                original: parse("[00:01]recovered"),
+                roman: None,
+            }),
+        );
         assert_eq!(player.lines[0].text(), "recovered");
         assert!(!player.can_retry_lyrics() && player.lookup.is_none());
     }
@@ -1296,7 +1425,7 @@ mod tests {
         assert_eq!(lines[0].word_start(1), 1.38);
         assert_eq!(lines[0].word_start(2), 2.52);
         assert_eq!(lines[0].progress(12.), (2, 1.));
-        assert_eq!(lines[1].end, 18.2);
+        assert_eq!(lines[1].end, lines[2].start);
         assert_eq!(lines[2].end, 20.15);
         assert_eq!(
             parse("[00:01]a really long phrase with a lot of letters")[0].end,
@@ -1348,10 +1477,17 @@ mod tests {
         let before = p.pos;
         assert!(!p.update_track(sample("Playing", 4.82)));
         assert_eq!(p.pos, before);
+        assert!((p.live_position(0.1) - (before + 0.08)).abs() < 0.001);
+        assert!((p.live_position(1.) - 5.82).abs() < 0.03);
         assert!(!p.update_track(sample("Playing", 3.)));
         assert!((p.pos - 3.).abs() < 0.05);
         assert!(!p.update_track(sample("Paused", 3.1)));
         assert_eq!(p.pos, 3.1);
+        assert!(!p.update_track(sample("Paused", 3.2)));
+        assert_eq!(p.pos, 3.2);
+        assert!(!p.update_track(sample("Playing", 3.2)));
+        assert!(!p.update_track(sample("Playing", 3.35)));
+        assert!((p.live_position(1.) - 4.35).abs() < 0.03);
     }
 
     #[test]
@@ -1406,7 +1542,7 @@ mod tests {
             {"trackName":"Example","artistName":"Singer","duration":220,"syncedLyrics":"[00:01]less accurate"}
         ]"#;
         assert_eq!(
-            matched_lyrics(results, &track).unwrap()[0].text(),
+            matched_lyrics(results, &track).unwrap().original[0].text(),
             "matching words"
         );
         track.duration = 203.;
@@ -1414,6 +1550,91 @@ mod tests {
         track.duration = 173.;
         let other = br#"[{"trackName":"Example","artistName":"Singer","duration":178,"syncedLyrics":"[00:01]test"}]"#;
         assert!(matched_lyrics(other, &track).is_ok());
+    }
+
+    #[test]
+    fn matched_script_respects_recording_and_local_files() {
+        let track = Track {
+            title: "Paper".into(),
+            artist: "Sample".into(),
+            duration: 120.,
+            ..Default::default()
+        };
+        let data = r#"[
+            {"trackName":"Paper","artistName":"Sample","duration":120,"syncedLyrics":"[00:01]یہ ایک کتاب ہے\n[00:05]آج <00:05.50>بارش ہے"},
+            {"trackName":"Paper","artistName":"Sample","duration":120,"syncedLyrics":"[00:01]incomplete"},
+            {"trackName":"Paper","artistName":"Sample","duration":120,"syncedLyrics":"[00:01]other cut\n[00:55]wrong time"},
+            {"trackName":"Paper (Romanized)","artistName":"Sample","duration":121,"syncedLyrics":"[00:01]Yeh ek kitaab hai\n[00:05]Aaj <00:05.50>baarish hai"},
+            {"trackName":"Paper","artistName":"Sample","duration":123,"syncedLyrics":"[00:01]slower\n[00:05]edit"}
+        ]"#;
+        let mut latin_first = track.clone();
+        latin_first.duration = 121.;
+        let both = matched_lyrics(data.as_bytes(), &latin_first).unwrap();
+        assert_eq!(both.original[0].text(), "یہ ایک کتاب ہے");
+        assert_eq!(both.roman.unwrap()[0].text(), "Yeh ek kitaab hai");
+        let mut player = Player::default();
+        player.connect([true, false]);
+        player.active = Some(0);
+        player.pos = 5.5;
+        deliver(
+            &mut player,
+            0,
+            Instant::now(),
+            matched_lyrics(data.as_bytes(), &track),
+        );
+        assert_eq!(player.lines[0].text(), "Yeh ek kitaab hai");
+        assert_eq!(player.lines[1].word_start(1), 5.5);
+        player.roman = false;
+        player.switch_script();
+        assert_eq!(player.lines[0].text(), "یہ ایک کتاب ہے");
+        assert_eq!(player.pos, 5.5);
+        assert!(player.lookup.is_none());
+        assert!(
+            player.lyrics(&Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Paper Boats.lrc"))
+        );
+        assert!(!player.has_alternate_script());
+        player.switch_script();
+        assert_eq!(player.lines.len(), 8);
+        player.reset();
+        assert!(!player.roman);
+    }
+
+    #[test]
+    fn closest_recording_keeps_enhanced_marks_in_roman_script() {
+        let track = Track {
+            title: "Test".into(),
+            artist: "Sample, Guest".into(),
+            duration: 120.,
+            ..Default::default()
+        };
+        let data = r#"[
+            {"trackName":"Test","artistName":"Sample, Guest","duration":122,"syncedLyrics":"[00:01]another cut"},
+            {"trackName":"Test","artistName":"Sample","duration":120,"syncedLyrics":"[00:01]wrong\n[02:01]after end"},
+            {"trackName":"Test","artistName":"Sample","duration":120,"syncedLyrics":"[00:01]Untimed words\n[00:04]same duration"},
+            {"trackName":"Test","artistName":"Sample","duration":120,"syncedLyrics":"[00:01]आज <00:01.80>काम <00:02.1>है<00:03>\n[00:04]ਅੱਜ ਘਰ ਵਿੱਚ ਕੰਮ ਹੈ"}
+        ]"#;
+        let lyrics = matched_lyrics(data.as_bytes(), &track).unwrap();
+        let lines = lyrics.roman.unwrap();
+        assert_eq!(lines[0].text(), "aaj kaam hai");
+        assert_eq!(lines[0].times, lyrics.original[0].times);
+        assert_eq!(lines[0].end, 3.);
+        assert_eq!(lines[1].start, 4.);
+        assert_eq!(lines[1].text(), "ajj ghar vich kamm hai");
+        assert_eq!(lines[1].marks.len(), lines[1].words.len());
+    }
+
+    #[test]
+    fn simultaneous_transliterations_only_use_one_cue() {
+        let input = "[00:01]ਕਿਤਾਬ\n[00:01]Kitaab\n[00:03]Aaj\n[00:03]आज";
+        let lines = parse_lrc(input, Script::Roman);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].text(), "Kitaab");
+        assert_eq!(lines[1].text(), "Aaj");
+        assert_eq!(lines[0].end, 3.);
+        let native = parse_lrc(input, Script::Original);
+        assert_eq!(native[0].text(), "ਕਿਤਾਬ");
+        assert_eq!(native[1].text(), "आज");
+        assert_eq!(parse(input).len(), 4);
     }
 
     #[test]
@@ -1428,7 +1649,10 @@ mod tests {
             {"trackName":"Example","artistName":"Singer","duration":217,"syncedLyrics":"[00:01]fallback"},
             {"trackName":"Example","artistName":"Singer, Guest","duration":213,"syncedLyrics":"[00:01]closer"}
         ]"#;
-        assert_eq!(matched_lyrics(results, &track).unwrap()[0].text(), "closer");
+        assert_eq!(
+            matched_lyrics(results, &track).unwrap().original[0].text(),
+            "closer"
+        );
         let wrong = br#"[
             {"trackName":"Example (Live)","artistName":"Singer","duration":217,"syncedLyrics":"[00:01]live"},
             {"trackName":"Example","artistName":"Singer, Guest","duration":217,"syncedLyrics":"[00:01]alternate"},
@@ -1451,7 +1675,7 @@ mod tests {
             {"trackName":"Naah","artistName":"Harrdy Sandhu","duration":191,"syncedLyrics":"[00:01]test line"}
         ]"#;
         assert_eq!(
-            matched_lyrics(results, &track).unwrap()[0].text(),
+            matched_lyrics(results, &track).unwrap().original[0].text(),
             "test line"
         );
         assert!(matched_lyrics(b"not JSON", &track).is_err());
@@ -1472,7 +1696,7 @@ mod tests {
             {"trackName":"Example","artistName":"Singer","duration":182,"syncedLyrics":"[00:01]right one !"}
         ]"#;
         assert_eq!(
-            matched_lyrics(results, &track).unwrap()[0].words,
+            matched_lyrics(results, &track).unwrap().original[0].words,
             ["right", "one!"]
         );
         assert!(
@@ -1534,6 +1758,20 @@ mod tests {
                 );
             }
         };
+        app.player.alternate = Some(parse("[00:01]एक"));
+        for _ in 0..3 {
+            assert!(screen.contains_rect(frame(&mut app, vec![])));
+        }
+        click(&mut app, 310., 241.);
+        assert!(!app.player.roman);
+        assert_eq!(app.player.lines[0].text(), "एक");
+        click(&mut app, 310., 241.);
+        assert!(app.player.roman);
+        assert_eq!(app.player.lines[0].text(), "Test");
+        app.player.alternate = None;
+        for _ in 0..3 {
+            frame(&mut app, vec![]);
+        }
         click(&mut app, 295., 287.);
         assert_eq!(app.prefs.delay, 0.1);
         click(&mut app, 58., 287.);
@@ -1583,7 +1821,7 @@ mod tests {
         assert_eq!(player.active, Some(0));
         let list=br#"[{"artistName":"Artist","trackName":"A","duration":142,"syncedLyrics":"[00:05]wrong version"},
             {"artistName":"Artist","trackName":"A","duration":132,"syncedLyrics":"[00:01]first line"}]"#;
-        player.lines = matched_lyrics(list, &player.track).unwrap();
+        player.lines = matched_lyrics(list, &player.track).unwrap().original;
         assert_eq!(player.lines[0].text(), "first line");
         assert_eq!(player.status(0), "Synced");
         player.connect([true, false]);

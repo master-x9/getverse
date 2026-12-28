@@ -61,6 +61,7 @@ Use **Playback** to shift the lyrics in 0.1-second steps. Press <kbd>Space</kbd>
 
 - **Lock Screen** starts enabled for the primary display. Anyone nearby can see the lyrics and selected artwork. The background spans the middle of the display, leaving room for the clock and sign-in controls. Disable it in the menu bar or Lock Screen settings. This feature uses private macOS window APIs and may stop working across OS updates.
 - **Automatic lyrics** sends the title and artist of connected tracks to [LRCLIB](https://lrclib.net/) when local lyrics are missing. Turn it off in Playback before connecting for local lyrics only.
+- **Playback → Hinglish / Roman script** shows automatic Hindi, Punjabi and Urdu lyrics in English letters by default. Verse looks for a timed Roman version of the same recording and can also convert the text on your Mac. Spellings may vary. Switch it off to use the original script. Local files keep their own spelling.
 - Spotify shares playback details with Verse but keeps its lyrics in Spotify. Verse retries temporary LRCLIB failures up to three times. Choose **Retry lyrics** in the gallery or player panel to try again. If LRCLIB has no timed match, open a matching LRC file.
 - **Dimmed Album Art** is the default. It and the optional text color matching setting can fetch Spotify covers from `i.scdn.co`. Verse keeps the current cover in memory.
 - **Map scenes** can request snapshots of seven preset places and walking directions for ten preset routes in San Francisco. Verse sends only preset coordinates to Apple Maps, without your lyrics or location. A drawn map appears offline.
@@ -97,3 +98,5 @@ shasum -a 256 Verse.dmg
 Start with [the scene renderer](app/src/scenes.rs), [playback and timing](app/src/song.rs), or [the static website](public). For the site, serve `public/` with an HTTP server that supports byte ranges so the video can seek. For animation changes, please include the style name and a short recording using the demo or your own lyrics.
 
 Verse is an independent project inspired by [Verci](https://verci.xyz/). It is not affiliated with Verci, Spotify or Apple. Verse code is available under the [MIT license](LICENSE). The website uses [Bricolage Grotesque](public/fonts/bricolagegrotesque-LICENSE.txt) and [Instrument Sans](public/fonts/instrumentsans-LICENSE.txt) under the SIL Open Font License.
+
+Urdu spellings use an adapted copy of the [Urdu Roman Dictionary](https://github.com/Dragon745/urdu-roman-dictionary/tree/25223a480a92af32770607c62e4371e2aee398ed) by Syed Qutubuddin Asadi, distributed under the MIT license.

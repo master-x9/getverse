@@ -43,7 +43,7 @@
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <a class="release" href="https://github.com/master-x9/getverse/releases/latest"><b>Verse 0.2.4</b>New symbols and emoji</a>
+      <a class="release" href="https://github.com/master-x9/getverse/releases/latest"><b>Verse 0.2.5</b>Better sync and Hinglish</a>
       <h1 id="title">Verse</h1>
       <h2>Animated lyrics for Mac</h2>
       <p>Follow each word as it’s sung, on your Lock Screen or over your desktop.</p>
@@ -124,6 +124,12 @@
         </details>
         <details><summary>Where do lyrics come from?</summary>
           <p>Verse checks for a local LRC file first. Automatic lookup sends the song title and artist to LRCLIB. Switch it off under Playback for local lyrics only. Verse estimates word timing for files that only mark whole lines.</p>
+        </details>
+        <details><summary>Can I read Hindi, Punjabi and Urdu in English letters?</summary>
+          <p>Yes. <strong>Playback → Hinglish / Roman script</strong> is on by default. Verse looks for a timed Roman version of the same recording. If one is missing, Verse converts the text on your Mac. Spellings may vary. Switch it off to see the original script. Local LRC files keep their own spelling.</p>
+        </details>
+        <details><summary>What if the lyrics are early or late?</summary>
+          <p>Verse follows Spotify or Apple Music and corrects small timing differences as you listen. If a song still sounds out of sync, open the player panel and adjust <strong>Lyric timing</strong> in 0.1-second steps. Use + to show lyrics later or − to show them earlier.</p>
         </details>
         <details><summary>Why does Spotify show lyrics when Verse can’t find them?</summary>
           <p>Spotify shares playback details with Verse but keeps its lyrics in Spotify. LRCLIB may lack a timed match. If the connection fails, Verse retries up to three times. You can also choose <strong>Retry lyrics</strong> in the gallery or player panel, or drop in a matching .lrc file while the song plays.</p>
