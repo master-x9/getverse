@@ -1,6 +1,8 @@
 use super::*;
-use image::{GrayImage, imageops};
+use image::{DynamicImage, GrayImage, imageops};
 use std::sync::{Arc, OnceLock};
+
+const EMOJI: usize = usize::MAX - 1;
 
 #[repr(C)]
 #[derive(Default)]
@@ -26,21 +28,33 @@ unsafe extern "C" {
 }
 
 #[cfg(target_os = "macos")]
-fn raster(s: &str, font: usize) -> (Metrics, GrayImage) {
+fn raster(s: &str, font: usize) -> (Metrics, DynamicImage) {
     let mut m = Metrics::default();
     let data = unsafe { verse_ink(s.as_ptr(), s.len(), font, false, &mut m) };
     if data.is_null() {
-        return (m, GrayImage::new(1, 1));
+        if font == usize::MAX
+            && let Some(emoji) = crate::symbols::fallback(s)
+        {
+            return raster(emoji, EMOJI);
+        }
+        return (m, DynamicImage::new_luma8(1, 1));
     }
-    // verse_ink returns one alpha byte for each pixel, allocated by malloc.
-    let pixels = unsafe { std::slice::from_raw_parts(data, m.width * m.height).to_vec() };
+    // Only emoji use premultiplied RGBA. Type and SF Symbols keep their one-byte masks.
+    let channels = if font == EMOJI { 4 } else { 1 };
+    let pixels =
+        unsafe { std::slice::from_raw_parts(data, m.width * m.height * channels).to_vec() };
     unsafe { free(data.cast()) };
-    let mask = GrayImage::from_raw(m.width as u32, m.height as u32, pixels).unwrap();
+    let (w, h) = (m.width as u32, m.height as u32);
+    let mask = if font == EMOJI {
+        DynamicImage::ImageRgba8(image::RgbaImage::from_raw(w, h, pixels).unwrap())
+    } else {
+        DynamicImage::ImageLuma8(GrayImage::from_raw(w, h, pixels).unwrap())
+    };
     (m, mask)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn raster(s: &str, font: usize) -> (Metrics, GrayImage) {
+fn raster(s: &str, font: usize) -> (Metrics, DynamicImage) {
     use ab_glyph::{Font, FontArc, ScaleFont};
     static FALLBACK: OnceLock<FontArc> = OnceLock::new();
     let face = FALLBACK.get_or_init(|| {
@@ -52,7 +66,7 @@ fn raster(s: &str, font: usize) -> (Metrics, GrayImage) {
         )
         .unwrap()
     });
-    let s = if font == usize::MAX { "•" } else { s };
+    let s = if font >= EMOJI { "•" } else { s };
     let em = (1800. / s.chars().count().max(1) as f32).clamp(1., 160.);
     let f = face.as_scaled(em);
     let mut x = 0.;
@@ -78,7 +92,7 @@ fn raster(s: &str, font: usize) -> (Metrics, GrayImage) {
                 advance: x / em,
                 ..Default::default()
             },
-            GrayImage::new(1, 1),
+            DynamicImage::new_luma8(1, 1),
         );
     }
     let mut mask = GrayImage::new(bounds.width() as u32, bounds.height() as u32);
@@ -101,12 +115,12 @@ fn raster(s: &str, font: usize) -> (Metrics, GrayImage) {
             x: bounds.center().x / em,
             y: bounds.center().y / em,
         },
-        mask,
+        mask.into(),
     )
 }
 
 struct Mask {
-    pixels: GrayImage,
+    pixels: DynamicImage,
     sharp: TextureHandle,
     soft: [OnceLock<(TextureHandle, Vec2)>; 3],
 }
@@ -120,16 +134,22 @@ pub struct Ink {
     mask: Arc<Mask>,
 }
 
-fn upload(p: &Painter, pixels: &GrayImage) -> TextureHandle {
+fn upload(p: &Painter, pixels: &DynamicImage) -> TextureHandle {
     let size = [pixels.width() as usize, pixels.height() as usize];
-    let data = pixels
-        .iter()
-        .copied()
-        .map(Color32::from_white_alpha)
-        .collect();
+    let image = if let Some(mask) = pixels.as_luma8() {
+        ColorImage::new(
+            size,
+            mask.iter()
+                .copied()
+                .map(Color32::from_white_alpha)
+                .collect(),
+        )
+    } else {
+        ColorImage::from_rgba_premultiplied(size, pixels.as_bytes())
+    };
     p.ctx().load_texture(
         "ink",
-        ColorImage::new(size, data),
+        image,
         TextureOptions::LINEAR.with_mipmap_mode(Some(TextureFilter::Linear)),
     )
 }
@@ -181,7 +201,7 @@ pub fn word(p: &Painter, s: &str, font: usize) -> Ink {
         return existing;
     }
     let (m, pixels) = raster(s, font);
-    let count = pixels.len();
+    let count = pixels.as_bytes().len();
     let run = Ink {
         aspect: m.width as f32 / m.height.max(1) as f32,
         em: vec2(m.width as f32, m.height as f32) / m.em.max(0.00001),
@@ -200,7 +220,8 @@ pub fn word(p: &Painter, s: &str, font: usize) -> Ink {
             let Some((&key, _)) = cache.runs.iter().min_by_key(|(_, (stamp, _))| stamp) else {
                 break;
             };
-            cache.used -= cache.runs.remove(&key).unwrap().1.mask.pixels.len();
+            let (_, evicted) = cache.runs.remove(&key).unwrap();
+            cache.used -= evicted.pixels().as_bytes().len();
         }
         cache.runs.insert(id, (cache.serial, run.clone()));
     });
@@ -208,7 +229,7 @@ pub fn word(p: &Painter, s: &str, font: usize) -> Ink {
 }
 
 pub fn symbol(p: &Painter, name: &str) -> Ink {
-    word(p, name, usize::MAX)
+    word(p, name, if name.is_ascii() { usize::MAX } else { EMOJI })
 }
 
 impl Ink {
@@ -216,8 +237,16 @@ impl Ink {
         self.mask.sharp.id()
     }
 
-    pub fn pixels(&self) -> &GrayImage {
+    pub fn pixels(&self) -> &DynamicImage {
         &self.mask.pixels
+    }
+
+    pub fn tint(&self, color: Color32) -> Color32 {
+        if self.pixels().as_rgba8().is_some() {
+            Color32::from_white_alpha(color.a())
+        } else {
+            color
+        }
     }
 
     pub fn draw(&self, p: &Painter, c: Pos2, h: f32, tint: Color32, blur: f32) {
@@ -228,6 +257,7 @@ impl Ink {
         if h <= 0. || self.aspect == 0. || tint.a() == 0 {
             return;
         }
+        let tint = self.tint(tint);
         let paint = |id, size: Vec2, color: Color32| {
             if color.a() == 0 {
                 return;
@@ -267,11 +297,11 @@ impl Ink {
                 let w = (self.aspect * h as f32).round().clamp(1., 720.) as u32;
                 let sigma = RADII[level] * h as f32;
                 let pad = (sigma * 3.).ceil() as u32;
-                let resized = imageops::thumbnail(self.pixels(), w, h);
-                let mut buf = GrayImage::new(w + pad * 2, h + pad * 2);
+                let resized = self.pixels().thumbnail_exact(w, h);
+                let mut buf = DynamicImage::new(w + pad * 2, h + pad * 2, resized.color());
                 imageops::replace(&mut buf, &resized, pad.into(), pad.into());
                 let margin = vec2(self.aspect / w as f32, 1. / h as f32) * (pad * 2) as f32;
-                (upload(p, &imageops::fast_blur(&buf, sigma)), size + margin)
+                (upload(p, &buf.fast_blur(sigma)), size + margin)
             });
             paint(tex.id(), *extent, col);
         }
@@ -289,13 +319,25 @@ fn native_text_and_symbols_have_usable_masks() {
             let g = word(&p, s, 0);
             assert_eq!(g.advance, width);
             assert!(g.em.x > 0. && g.em.y > 0. && g.advance > 0., "{s}");
-            assert!(g.pixels().iter().any(|&v| v > 128), "{s}");
+            assert!(g.pixels().as_bytes().iter().any(|&v| v > 128), "{s}");
             assert!(g.offset.is_finite());
             assert_eq!(g.id(), word(&p, s, 0).id());
             g.draw_rotated(&p, pos2(80., 40.), 40., W, 0.1, 0.1);
         }
         assert!(word(&p, "Verse", 0).offset.y < 0.);
         assert!(symbol(&p, "heart.fill").aspect > 0.);
+        #[cfg(target_os = "macos")]
+        {
+            let rose = symbol(&p, "🌹");
+            assert_eq!(
+                rose.tint(Color32::from_black_alpha(123)),
+                Color32::from_white_alpha(123)
+            );
+            let pixels = rose.pixels().as_rgba8().unwrap();
+            assert!(pixels.pixels().any(|c| c[0] > 160 && c[1] < 80));
+            assert!(pixels.pixels().any(|c| c[1] > c[0] && c[1] > c[2]));
+            rose.draw(&p, pos2(70., 70.), 44., Color32::BLUE, 0.09);
+        }
         assert_eq!(word(&p, "", 0).aspect, 0.);
         assert!(word(&p, " ", 0).advance > 0.);
     });

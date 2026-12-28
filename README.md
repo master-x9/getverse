@@ -49,7 +49,9 @@ Drop a matching pair like `Song.m4a` and `Song.lrc` into Verse. It reads both li
 [00:05.00]<00:05.00>Home <00:05.72>before <00:06.44>the <00:06.78>dawn<00:07.60>
 ```
 
-Each style has its own two-line gallery preview. A playing track or timed file uses the full lyric timeline. Ship, Visual and both Fisheye styles keep recent words on screen between lines and fade out during instrumental breaks. Styles with symbols recognize words in English, Hindi and Hinglish.
+Each style has its own two-line gallery preview. A playing track or timed file uses the full lyric timeline. Ship, Visual and both Fisheye styles keep recent words on screen between lines and fade out during instrumental breaks.
+
+**Visual**, **Fisheye Visual** and other styles with lyric symbols mix SF Symbols and full-color emoji for English, Hindi and Hinglish words. Repeated phrases get different artwork. Seeking back or switching displays keeps the artwork for each word in sync.
 
 Use the **Verse waveform** in the menu bar to enter full screen and choose the background for both full screen and the Lock Screen. **Dimmed Album Art** and **Solid Black** enlarge the lyrics. Missing covers fall back to black. **Classic** restores the gradient in full screen and transparent lyrics when locked. These choices also appear in **Lock Screen** settings.
 

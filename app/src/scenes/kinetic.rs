@@ -49,16 +49,16 @@ fn punctuation(s: &str) -> bool {
     ])
 }
 
-fn phrase_width(p: &Painter, words: &[String], font: usize, icons: bool) -> f32 {
+fn phrase_width(p: &Painter, line: &Line, range: Range<usize>, font: usize, icons: bool) -> f32 {
     let mut w = 0.;
-    for text in words {
+    for i in range {
         if w > 0. {
             w += 0.27;
         }
-        if icons && !icon(text).is_empty() {
+        if icons && !line.marks[i].is_empty() {
             w += 1.;
         }
-        w += ink::advance(p, text, font);
+        w += ink::advance(p, &line.words[i], font);
     }
     w.max(0.1)
 }
@@ -103,9 +103,8 @@ fn phrases(p: &Painter, line: &Line, font: usize, slot: bool, capacity: f32) -> 
             let count = end - start;
             let cut = break_cost(&line.words, start);
             let penalty = if slot {
-                let words = &line.words[start..end];
-                let width = phrase_width(p, words, font, false)
-                    + if words.iter().any(|w| !icon(w).is_empty()) {
+                let width = phrase_width(p, line, start..end, font, false)
+                    + if line.marks[start..end].iter().any(|w| !w.is_empty()) {
                         1.2
                     } else {
                         0.
@@ -352,7 +351,7 @@ impl Scene<'_> {
         let words = &line.words[range.clone()];
         let rtl = right_to_left(words);
         let time = time + 0.058;
-        let width = phrase_width(p, words, font, false) + 1.22;
+        let width = phrase_width(p, line, range.clone(), font, false) + 1.22;
         let size = em
             .min(r.width() * 0.9 / width)
             .min(r.height() * 1.72 / width);
@@ -372,8 +371,8 @@ impl Scene<'_> {
                 .iter()
                 .rev()
                 .take(2)
-                .flat_map(|l| l.words.iter().zip(&l.times).rev())
-                .filter(|(s, at)| **at as f32 <= time && !icon(s).is_empty());
+                .flat_map(|l| l.marks.iter().zip(&l.times).rev())
+                .filter(|(s, at)| **at as f32 <= time && !s.is_empty());
             if let Some((now, at)) = recent.next() {
                 let entry = spring(time - *at as f32, 0.18, 0.71);
                 let origin = pos2(
@@ -387,7 +386,7 @@ impl Scene<'_> {
                     symbol(
                         p,
                         origin + vec2(0., h * entry),
-                        icon(prev),
+                        prev,
                         h,
                         alpha(prefs.colors[1], 1. - entry),
                     );
@@ -395,7 +394,7 @@ impl Scene<'_> {
                 symbol(
                     p,
                     origin + vec2(0., h * (entry - 1.)),
-                    icon(now),
+                    now,
                     h,
                     alpha(prefs.colors[1], entry.min(1.)),
                 );
@@ -486,7 +485,7 @@ impl Scene<'_> {
         let width = self.r.width() * 0.80;
         let advances: Vec<_> = part
             .clone()
-            .map(|i| phrase_width(self.p, &line.words[i..=i], self.prefs.font, true))
+            .map(|i| phrase_width(self.p, line, i..i + 1, self.prefs.font, true))
             .collect();
         let em = h * 0.174 * self.prefs.scale;
         let mut rows = Vec::new();
@@ -532,7 +531,7 @@ impl Scene<'_> {
         let silk = self.id == 18;
         let font = prefs.font;
         let rtl = right_to_left(&line.words[range.clone()]);
-        let width = phrase_width(p, &line.words[range.clone()], font, true);
+        let width = phrase_width(p, line, range.clone(), font, true);
         let size = em.min(r.width() * 0.92 / width);
         let age = out.unwrap_or(time - line.word_start(range.start));
         let shift = ease(age / if silk { 0.21 } else { 0.3 });
@@ -571,7 +570,7 @@ impl Scene<'_> {
             range
                 .clone()
                 .map(|i| {
-                    let len = phrase_width(p, &line.words[i..=i], font, true)
+                    let len = phrase_width(p, line, i..i + 1, font, true)
                         + if i > range.start { 0.27 } else { 0. };
                     len * ease((time - line.word_start(i) + 0.08) / 0.19)
                 })
@@ -589,7 +588,7 @@ impl Scene<'_> {
             if silk && i < active {
                 weight *= 0.85;
             }
-            if let Some(icon) = lyric_mark(p, s) {
+            if let Some(icon) = lyric_mark(p, line.marks[i]) {
                 let entry = spring(t + 0.035, 0.26, 0.68);
                 let c = center
                     + rotate

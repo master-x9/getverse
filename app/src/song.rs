@@ -151,6 +151,7 @@ pub const DEMO: [&str; 10] = [
 pub struct Line {
     pub start: f32,
     pub words: Vec<String>,
+    pub marks: Vec<&'static str>,
     pub times: Vec<f64>,
     pub end: f32,
 }
@@ -181,13 +182,20 @@ impl Line {
             .collect();
         Self {
             start: start as f32,
+            marks: crate::symbols::Selector::default().line(&words),
             words,
             times,
             end: (start + 1.5) as f32,
         }
     }
 
-    fn from_lrc(start: f64, next: Option<f64>, mut text: &str, original: f64) -> Option<Self> {
+    fn from_lrc(
+        start: f64,
+        next: Option<f64>,
+        mut text: &str,
+        original: f64,
+        symbols: &mut crate::symbols::Selector,
+    ) -> Option<Self> {
         let mut tokens = Vec::new();
         let mut marks = Vec::new();
         while let Some((part, rest)) = text.split_once('<')
@@ -254,6 +262,7 @@ impl Line {
         }
         Some(Self {
             start: times[0] as f32,
+            marks: symbols.line(&words),
             words,
             times,
             end: end as f32,
@@ -322,10 +331,11 @@ fn parse(input: &str) -> Vec<Line> {
     }
     raw.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut lines = vec![];
+    let mut symbols = crate::symbols::Selector::default();
     let mut it = raw.into_iter().peekable();
     while let Some((t, text, first)) = it.next() {
         let next = it.peek().map(|n| n.0 + offset);
-        if let Some(line) = Line::from_lrc(t + offset, next, text, first) {
+        if let Some(line) = Line::from_lrc(t + offset, next, text, first, &mut symbols) {
             lines.push(line);
         }
     }
@@ -1046,6 +1056,25 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_choruses_keep_their_timing_but_vary_their_symbols() {
+        let input = "[00:05][00:09][00:13][00:17]<00:05>Love <00:06>and <00:07>प्यार";
+        let lines = parse(input);
+        assert_eq!(lines.len(), 4);
+        let mut seen = std::collections::HashSet::new();
+        for (i, (line, again)) in lines.iter().zip(parse(input)).enumerate() {
+            let start = 5. + i as f64 * 4.;
+            assert_eq!(line.times, [start, start + 1., start + 2.]);
+            assert_eq!(line.marks, again.marks);
+            assert_eq!(line.marks[1], "");
+            for j in [0, 2] {
+                assert!(!line.marks[j].is_empty() && seen.insert(line.marks[j]));
+            }
+        }
+        assert!(seen.iter().any(|s| !s.is_ascii()));
+        assert!(seen.iter().any(|s| s.is_ascii()));
+    }
     fn deliver(player: &mut Player, attempt: usize, now: Instant, result: LyricsResult) {
         let (tx, rx) = mpsc::channel();
         player.lookup = Some(Lookup::Fetching(attempt, rx));

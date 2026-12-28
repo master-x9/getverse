@@ -4,6 +4,7 @@ use super::*;
 #[derive(Clone, Copy)]
 struct Word<'a> {
     text: &'a str,
+    mark: &'static str,
     start: f64,
     end: f32,
 }
@@ -12,6 +13,7 @@ impl<'a> Word<'a> {
     fn at(line: &'a song::Line, i: usize) -> Self {
         Self {
             text: &line.words[i],
+            mark: line.marks[i],
             start: line.times[i],
             end: line.word_start(i + 1),
         }
@@ -305,7 +307,7 @@ impl Scene<'_> {
                     .iter()
                     .rev()
                     .filter(|w| w.start as f32 <= self.time)
-                    .map(|w| icon(w.text))
+                    .map(|w| w.mark)
                     .find(|name| !name.is_empty())
             } else {
                 None
@@ -456,7 +458,7 @@ impl Scene<'_> {
             if font.aspect == 0. {
                 continue;
             }
-            let icon = label.symbol.map_or("", |_| icon(&text));
+            let icon = label.symbol.map_or("", |_| label.word.mark);
             let pad = if icon.is_empty() { 0. } else { 1.45 };
             let aspect = font.aspect + pad;
             let spring = 1. + 0.3 * (-age / 0.1).exp();
@@ -1141,6 +1143,7 @@ mod tests {
         let text = "e\u{301}".repeat(512);
         let word = Word {
             text: &text,
+            mark: "",
             start: 0.,
             end: 1.,
         };

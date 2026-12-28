@@ -10,6 +10,7 @@ mod lock;
 mod scenes;
 mod sky;
 mod song;
+mod symbols;
 use ecolor::Color32;
 use scenes::{NAMES, NOTES, Scene, group};
 use song::Player;
@@ -140,6 +141,8 @@ fn main() -> eframe::Result {
     let capture = shot.is_some();
     let v = ViewportBuilder::default()
         .with_title("Verse")
+        // Keep the bundle's Verse.icns in the Dock when eframe starts.
+        .with_icon(IconData::default())
         // Glow chooses the shared surface's transparency from the main window.
         .with_transparent(true)
         .with_inner_size([1180., 740.])
@@ -1976,7 +1979,7 @@ fn kinetic_rows_read_right_to_left_without_reversing_the_song() {
 fn overlay_highlight_clears_adjacent_marks() {
     let ctx = Context::default();
     let mut app = App::new(&ctx, Some("test.png".into()));
-    app.player.lines[0].words = vec!["में".into(), "ही".into(), "मेरे".into()];
+    app.player.lines[0] = song::Line::demo(0.8, "में ही मेरे");
     // Ship highlights the third word at this timestamp.
     app.player.lines[0].times = vec![0.8, 1., 1.26];
     app.player.pos = 1.6;
@@ -2132,10 +2135,7 @@ fn stack_reveals_sung_words_and_ignores_hover() {
     let ctx = Context::default();
     let mut app = App::new(&ctx, Some("test.png".into()));
     let line = &mut app.player.lines[0];
-    line.words = "aa bb cc dd ee ff"
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect();
+    *line = song::Line::demo(0.8, "aa bb cc dd ee ff");
     line.times = vec![0.8, 1., 1.2, 1.4, 1.6, 1.8];
     let area = center(350., 200., 640., 360.);
     let mut frame = |id, time, sample, pointer| {

@@ -118,7 +118,11 @@ impl Scene<'_> {
             };
             let s = &line.words[j];
             let text = ink::word(self.p, s, self.prefs.font);
-            let mark = if id >= 2 { lyric_mark(self.p, s) } else { None };
+            let mark = if id >= 2 {
+                lyric_mark(self.p, line.marks[j])
+            } else {
+                None
+            };
             let boxed = if id == 0 {
                 word_value(t, 0xb23ddbf35ec6d82d) < 0.2
             } else {
@@ -317,9 +321,13 @@ impl Scene<'_> {
                     });
                     let d = vec2(dir * (text_size.x * 0.5 + size * 0.51), 0.);
                     let shape = vec2(mark.aspect, 1.) * (size * 0.76 / mark.aspect.max(1.));
-                    surface(p, Some(mark.id()), shape, alpha(paper, fade), |v| {
-                        warp(d + wiggle * v)
-                    });
+                    surface(
+                        p,
+                        Some(mark.id()),
+                        shape,
+                        mark.tint(alpha(paper, fade)),
+                        |v| warp(d + wiggle * v),
+                    );
                 }
             }
         }

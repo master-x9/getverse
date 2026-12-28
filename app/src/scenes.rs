@@ -86,77 +86,15 @@ fn contrast(paper: Color32) -> Color32 {
 }
 
 #[test]
-fn highlight_and_symbol_selection() {
+fn highlight_contrast() {
     assert_eq!(contrast(unpack(0xffa380)), BG);
     assert_eq!(contrast(unpack(0xb74761)), W);
-    assert_eq!(icon("…wait!"), "hourglass");
-    assert_eq!(icon("minute"), "clock.fill");
-    assert_eq!(icon("पानी।"), "drop.fill");
-    assert_eq!(icon("you"), "person.fill");
-    assert_eq!(icon("You're"), "person.fill");
-    assert_eq!(icon("heart’s"), "heart.fill");
-    assert_eq!(icon("…blue-eyed"), "paintpalette.fill");
-    assert_eq!(icon("Perfect!"), "sparkles");
-    assert_eq!(icon("आँखों"), "eye.fill");
-    assert_eq!(icon("ISHQ"), "heart.fill");
-    assert_eq!(icon("secrets"), "lock.fill");
-    for plain in ["", "the", "and", "a", "is", "…", "❤️"] {
-        assert_eq!(icon(plain), "");
-    }
 }
 
-// One native symbol followed by its lyric words, loaded once for every style.
-const SYMBOLS: &str = include_str!("scenes/symbols.txt");
-fn icon(word: &str) -> &'static str {
-    use std::{collections::HashMap, sync::LazyLock};
-    static ICONS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
-        let mut icons = HashMap::new();
-        for row in SYMBOLS.lines() {
-            let mut fields = row.split_whitespace();
-            if let Some(symbol) = fields.next() {
-                icons.extend(fields.map(|word| (word, symbol)));
-            }
-        }
-        icons
-    });
-    // Preserve combining marks, and recognize possessives and hyphenated phrases.
-    for part in word.unicode_words() {
-        let lower = part.to_lowercase();
-        let stem = lower.split(['\'', '’']).next().unwrap_or_default();
-        if let Some(name) = ICONS
-            .get(stem)
-            .or_else(|| ICONS.get(stem.strip_suffix('s')?))
-        {
-            return name;
-        }
-    }
-    ""
-}
-
-fn lyric_mark(p: &Painter, text: &str) -> Option<ink::Ink> {
-    let name = icon(text);
+fn lyric_mark(p: &Painter, name: &str) -> Option<ink::Ink> {
     (!name.is_empty())
         .then(|| ink::symbol(p, name))
         .filter(|v| v.aspect > 0.)
-}
-
-#[test]
-fn lyric_symbols_are_unique_and_resolvable() {
-    let ctx = Context::default();
-    let _ = ctx.run(RawInput::default(), |ctx| {
-        let p = ctx.layer_painter(LayerId::background());
-        let mut words = std::collections::HashSet::new();
-        for row in SYMBOLS.lines() {
-            let mut fields = row.split_whitespace();
-            let symbol = fields.next().unwrap();
-            assert!(ink::symbol(&p, symbol).aspect > 0., "{symbol}");
-            assert!(fields.clone().next().is_some());
-            for word in fields {
-                assert!(words.insert(word), "{word}");
-                assert_eq!(icon(word), symbol, "{word}");
-            }
-        }
-    });
 }
 
 // Derive the layout from the word's start time, never the animation clock.

@@ -1,147 +1,311 @@
-person.fill alone you your me yours yourself myself mine lonely loneliness someone somebody nobody anybody everybody him her girl boy man woman stranger tum tu tera teri tere meri mera mere mujhe tujhe mainu tenu tainu ladki ladka kudi munda तुम तू तेरा तेरी मेरे मेरा मेरी तुझे मुझे लड़की लड़का she he they his hers their bandi banda
-signature name
-newspaper.fill paper
-dice.fill lucky chance gamble luck
-person.2.fill together friends people pair couple two both double us we our friend friendship family crowd brother sister buddy bestie team side साथ हम दोनों दोस्त यार jodi dost hum dono saath yaar yaara humsafar them ourselves soulmate partner cousin togetherness meet meeting met marry married marriage wedding parents mom mum mother dad father saathi sathi tumhare humko tumko humse ham हमसे तुमको हमको साथी मिल मिलना मिले हमसफ़र
-heart.fill love loved lover heart hearts kiss दिल प्यार loving luv adore crush baby babe honey darling dear sweetheart beloved romance romantic passion jaan jaanu dil ishq pyar pyaar mohabbat mohobbat sona soniye maahi mahi sajna sanam chahat aashiq prem jaaneman दिलों इश्क इश्क़ मोहब्बत जान आशिक प्रेम चाहत adored luvin lovin fond dearest चाहूँ चाहो चाहे चाहती चाहूँगा चाहना चाहा चाहता चाहूं चाह raabta yaari chahun chahta chahti
-heart.slash.fill broken heartbreak hurt hurting pain painful heartbroken break breaking broke breakup miss missing दर्द टूटा तोड़ा जुदाई dard toota tuta judai hurts separation betrayed cheated cheating regret sorry forgive बिना बिन बिछड़ तन्हा तन्हाई judaa juda bina bin tanha tanhai
-pencil pencil write writing written pen ink wrote लिख लिखा likha
-sparkles stars तारे shine shining glow spark galaxy universe soul heaven spirit bright perfect beautiful beauty pretty gorgeous cute amazing lovely shinin glitter sparkle glowing incredible wonderful special angel miracle चमक खूबसूरत haseen khoobsurat सुंदर सुन्दर रोशनी चमकते haseena noor नूर
-sun.max.fill roshni sun sunshine day sunny light lights summer सूरज daylight sunlight yellow heat noon धूप सुबह dhoop suraj sunbeam daytime daybreak din दिन उजाला
-star.fill gold golden star superstar famous fame सितारा tara sitara
-wand.and.stars magic wish wishing spell fantasy magical wonder wondering
-hourglass wait waiting इंतज़ार patience stay staying long longer intezaar intzaar ruk रुको इंतजार someday foreverwait standing रुका वेला thoda rukna
-infinity forever infinity endless eternity eternal forevermore neverending infinite hamesha हमेशा always सदा sada
-clock.fill minute minutes time clock hour hours समय second moment sometime sometimes now today then soon again lately still times waqt pal lamha ab aaj kal वक़्त वक्त पल लम्हा आज कल अब ghadi ghadiyan अभी साल लम्हे samay abhi lamhe aajkal
-tortoise.fill slow slows slowly
-hare.fill fast faster
-arrow.down.circle.fill down fall falling fell dropped below low गिर
-arrow.up.circle.fill up rise rising above grow grown growing higher उठ high
-arrow.right.circle.fill away go follow moving move going goes went come coming came ahead forward far दूर जा चल चला चली आओ doori chalo chal jaana jana gaya aaja चलते motion moved comin gonna goin चले aao आना जाना गया जाओ
-arrow.left.circle.fill back return returned behind वापस wapas पीछे लौट laut
-road.lanes road street way path lane highway रास्ता रास्ते राह सफर सफ़र raasta rasta raah safar
-map.fill journey map trip route tour
-moon.stars.fill night midnight space रात darkness sleepless black nightfall late raatein raat raaton रातों रातें nights raataan raate rat chandni चांदनी शामों
-moon.fill tonight moon evening dark चाँद lunar chand chaand chanda चांद चाँदनी
-cloud.sun.fill sky skies आसमान weather aasman aasmaan asmaan gagan asman अंबर अम्बर
-sunrise.fill dawn morning awake wake waking early tomorrow subah savera सवेरा
-sunset.fill dusk sunset yesterday शाम shaam
-cloud.rain.fill rain raining बारिश rainy cried sad sadness sorrow बरसात बरसे baarish barish barsaat बरस बूंदें बूंद
-cloud.fill बादल cloud clouds cloudy floating float baadal badal
-cloud.bolt.rain.fill thunder storm stormy hurricane rage angry mad
-wind wind air breeze breathe gone blowing blow flyaway हवा हवाएँ hawa saansein हवाओं हवाएं
-lungs.fill breath breathing saans lungs सांस साँसें saanse saanson
-hand.wave.fill hello goodbye leave hey hi welcome leaving left farewell hola अलविदा alvida bye
-rainbow rainbow इंद्रधनुष
-cloud.fog.fill mist fog smoke smoking haze hazy blurry shadow shade grey gray
-drop.fill water tears tear cry crying पानी weep drop drip wet blood sweat aansu आँसू आंसू pani paani aansoo आँसुओं aansuon
-water.waves ocean sea waves river wave lake नदी oceans tide beach shore pool deep swim swimming drowning drown flood coast समंदर दरिया nadi samandar dariya lehar लहर सागर samundar sagar
-snowflake snow winter cold ice frozen freeze freezing chilly cool snowing बरफ़ बर्फ़ barf
-flame.fill candle fire flame flames burn burning hot आग burnt burnin desire fever firework red जल जलना aag जलती shola
-bolt.fill lightning power electric energy bolt charged strong force strength धड़क electricity thunderbolt bijli बिजली
-globe.americas.fill world earth planet दुनिया around global anywhere everywhere duniya jahaan जहां जहाँ wherever desh jag sansar jahan जहान जग संसार
-building.2.fill town city streets downtown village skyline building sheher shehar शहर block neighborhood neighbourhood
-house.fill home house घर room roof window apartment place घरों ghar मकान
-eye.fill eyes eye look see watch seen आँखें sight saw looking seeing gaze view vision blind hide hiding peek nazar aankh aankhen aankhein aankhon naina नज़र नजर आँख आंख आँखों आंखों dekho dekh dekha dekhi देख देखा देखो नैन नैनों नयना नैना नज़रों nazron nazrein nain nayna
-eyes stare staring watching
-hand.raised.fill hold held hand hands stop holding reach reaching palm finger give giving take taking grab catch caught थाम हाथ haath hath holdin givin देने देना देदो
-hand.tap.fill touch feel touched touching छू छुआ
-ear ear hear hearing listen heard listening suno suna सुन
-ear.fill listenin सुनो सुनना
-phone.fill call phone calling ring telephone dial called number
-message.fill text message talk talking tell told say saying said whisper speaking speak chat word reply conversation बोल कह बातें बात बताओ bol bolo keh kaho baat baatein spoke tellin telling meaning mean kehna kaha bolna kehdi bolde कहती कहता बोलना कहना कहा बातों
-envelope.fill letter mail send sent note खत ख़त
-camera.fill picture photo camera photograph selfie snapshot तस्वीर tasveer
-speaker.wave.3.fill loud louder
-speaker.slash.fill quiet silence silent hush quietly mute calm peace खामोशी chup shanti चुप खामोश शांति सुकून sukoon khamoshi khamosh
-music.mic sing sings singing voice microphone scream sang sung singer humming shouting आवाज़ आवाज awaaz aawaz hummed
-exclamationmark.bubble.fill shout woah yelling damn wow oh ooh huh ah aha
-waveform bass beat sound vibe vibes noise rhythmical echo bassline
-metronome.fill rhythm
-guitars.fill guitar
-pianokeys piano keys
-record.circle record
-music.note.list band chorus verse playlist album
-radio.fill radio
-figure.dance dance dances dancing danced dancin dancer नाच nach nachdi नाचना नाचे grooving nachna nachde
-figure.run run running runs chase runnin ran chasing rush hurry भाग daud दौड़
-flag.checkered.2.crossed race finish
-figure.walk walk walking walks walked walkin feet steps step रास्तों travel कदम कदमों chalna chalte chali चलता चलना
-music.note song music melody songs गीत tune lyric harmony rhyme anthem gaana gana geet गाना गाने संगीत धुन धुनों गीतों गुनगुनाना सुर sur dhun
-headphones headphones earphone earbud
-airplane plane flight fly flying flew wings airport आसमां उड़ udna flyin उड़ना parwaaz
-car.fill car drive driving ride drove wheel taxi riding passenger engine गाड़ी gaadi truck gadi
-bicycle bike bicycle
-bus.fill bus
-ferry.fill ship
-sailboat.fill anchor boat sail नाव sailing sailor kashti कश्ती
-tram.fill train trains railway station रेल
-camera.macro garden bloom rose flower flowers फूल गुलाब gulab daisy roses
-leaf.fill spring green leaves leaf grass seed nature plant autumn पत्ता phool blossom kali कली फूलों phoolon butterfly
-tree.fill tree trees forest woods jungle पेड़
-mountain.2.fill mountain mountains hill valley rock stone cliff पहाड़
-dollarsign.circle.fill money coin coins dollar dollars price million billion expensive cost paisa paise पैसा पैसे
-banknote.fill rich cash fortune wealth
-creditcard.fill card paid pay paying spend bought buy spending shopping
-crown.fill king queen crown prince princess royal throne boss raja rani राजा रानी
-gift.fill gift birthday surprise present
-bell.fill bell
-diamond.fill diamond diamonds jewel crystal treasure
-key.fill key
-lock.open.fill unlock free freedom release escape
-lock.fill lock locked secret privacy private promise keep kept hidden safe secrets promises safety
-face.smiling.fill smile happy smiling face joy laugh laughing smiled happiness fun funny glad crazy wild स्माइल हँसी मुस्कान hasi hansi khushi muskaan hahaha smiley मुस्कुराना हंस हँस खुशी खुश khush muskurana
-moon.zzz.fill dream dreams sleep sleeping asleep bed sleepy tired dreaming nightmare nap ख्वाब ख़्वाब सपना सपने नींद neend khwab khwaab sapna sapne
-bird.fill bird birds dove wing feather पंछी उड़ान पक्षी
-book.fill book story read storybook memories memory remember remembered history page past chapter याद यादें kahani yaad yaadein कहानी novel pages reading tales यादों yaadon
-brain.fill brain mind think thinking thought thoughts know knew idea forget forgot सोच ख़याल सोचता soch khayal
-brain.head.profile knowing understand understood rememberin suppose learn learning imagination imagine सोचूँ सोचूं सोचते samajh sochu
-person.3.fill gang group squad crew
-party.popper.fill party celebration celebrating festival
-heart.circle.fill care caring hug cuddle warm warmth comfort kindness kind gentle sweet need needed want wanted wanting hope hoping believe faith trust trustin उम्मीद चाहिये चाहिए तुझ tujh pyari pyaari
-waveform.path.ecg life alive live heartbeat pulse living health zindagi zindgi jeena dhadkan ज़िंदगी जिंदगी धड़कन साँस ज़िन्दगी जिन्दगी जिए जीना jindagi jeevan धड़कनें jeene
-mouth.fill lip kissed kisses mouth taste tongue bite
-hands.clap.fill clap cheer applause celebrate
-hand.thumbsup.fill yes yeah okay ok good great fine nice right alright better best haan ठीक हाँ yay yup yep
-checkmark.circle.fill sure true done truth ready real
-hand.thumbsdown.fill bad worst worse wrong hate hated hating
-hand.raised.slash.fill no never refuse nope nahi nahin ना नहीं
-bed.double.fill bedroom pillow blanket
-door.left.hand.open door open enter exit outside inside
-film.fill movie scene video show
-arrow.triangle.2.circlepath repeat spin spinning turning turn change changing round circle rewind cycle returning changed turns घूम घूमते phir fir फिर
-location.fill find found search searching lost where somewhere nowhere destination ढूंढ तलाश khoja
-mappin.and.ellipse here there near close closer distance miles पास यहाँ वहां yahan wahan paas करीब kareeb qareeb nazdeek
-pawprint.fill dog puppy cat kitty pet animal tiger lion
-paintpalette.fill blue pink purple orange violet color colour colorful coloured paint painting silver white brown neon नीला रंग रंगों neela rang
-comb.fill hair curl curls curly बाल zulfein zulf
-scissors cut cutting
-shoeprints.fill shoes shoe boots sneakers footprint
-eyeglasses glasses
-sunglasses.fill sunglasses
-tshirt.fill shirt dress clothes jacket wearing wear
-umbrella.fill umbrella
-cup.and.saucer.fill tea coffee cup chai चाय espresso
-wineglass.fill wine drink drinking drunk glass bottle beer champagne शराब nasha नशा
-fork.knife eat food dinner hungry breakfast lunch
-birthday.cake.fill cake
-gamecontroller.fill game playing play
-flag.fill win victory
-trophy.fill winner won prize champion
-questionmark.circle.fill why what how who question ask asking answer doubt क्यों क्या kyun kyu kya kaise kahan कौन कहाँ कैसे सवाल kyon sawal
-exclamationmark.triangle.fill danger dangerous warning fear scared afraid trouble worry worried risk डर dar
-xmark.circle.fill end ending enough over finished खत्म
-pause.circle.fill pause rest
-sparkle.magnifyingglass discover
-bandage.fill heal healing scars scar wounded wound
-cross.case.fill doctor sick medicine hospital pill medication
-figure.fall accident
-heart.text.square.fill feelings feeling felt feelin confession confess
-music.quarternote.3 lullaby
-figure.2.and.child.holdinghands child kid children childhood bachpan बचपन
-equal.circle.fill same equal alike match similar
-theatermasks.fill acting pretend fake drama lie lying
-figure.wave waving
-balloon.2.fill balloon
-handbag.fill bag purse
-paperplane.fill inbox
+person.fill|person.crop.circle|👤|person.wave.2.fill|figure.wave|👉|person.circle|🙋 ya
+signature|pencil.tip|✍️|person.text.rectangle.fill name naam नाम nameless
+newspaper.fill|doc.text.fill|📜|📰 paper headlines magazine news newspaper kagaz कागज कागज़ काग़ज़ कागज़ी kaagaz
+dice.fill|🎲|🍀|suit.club.fill|🤞|suit.spade.fill lucky chance gamble luck gambling jackpot bets bet kismat किस्मत नसीब naseeb
+person.2.fill|👥|person.2.circle.fill|✌️|figure.2|👫|🤝 two double our team side ourselves togetherness meet meeting met tumhare humko tumko humse ham हमसे तुमको हमको मिल मिलना मिले twosome fam dostana साथियों
+heart.slash.fill|💔|heart.slash|🥀|❤️‍🩹|💧|heart.slash.circle.fill broken heartbreak heartbroken break breaking breakup टूटा तोड़ा toota tuta betrayed cheated cheating बिना बिन bina bin heartbreaks shatter shattered टूट टूटे टूटी टूटना टूटता बिखरा toote tooti toot bikhar bikhra
+pencil|✏️|✍️|pencil.and.outline|🖋️|pencil.line|📝 pencil write writing written pen ink wrote लिख लिखा likha writings poet poetry poem shayari likhu likhun likh लिखूँ कलम शायरी
+sparkles|✨|💫|star.circle.fill|🌟|wand.and.stars|🤩|sparkle spark glitter sparkle incredible wonderful special miracle perfection jalwa jalve जलवा kamaal
+sun.max.fill|☀️|sun.min.fill|🌞|sun.haze.fill|🔆|sun.max sun day sunny सूरज daylight sunlight noon धूप dhoop suraj sunbeam daytime din sunlit sunray kirne kiran किरण किरणें sunshine दिन दिनभर दिनो दिनों dinon
+star.fill|⭐|star.circle.fill|🌟|star|🌠|💫 star superstar famous fame tara sitara twinkle taara तारा sitare
+wand.and.stars|🪄|💫|sparkles|🔮|wand.and.rays spell magical wonder wondering charm enchanted jaadu jadoo jaddu जादू
+hourglass|⏳|timer|⌛|hourglass.bottomhalf.filled|⏱️|pause.fill patience long longer वेला thoda patiently linger lingering ठहरो ठहरा thehar thehro ruko
+infinity|♾️|infinity.circle.fill|🔁|💫|repeat forever infinity endless eternity eternal forevermore neverending infinite hamesha हमेशा always सदा sada eternally nonstop ever evermore humesha sadaa उम्रभर
+clock.fill|⏰|clock.arrow.circlepath|🕰️|timer|⌚|clock.circle.fill|🕐|🕛 sometime sometimes now then soon lately times ab अब अभी samay abhi instant wakt sama zamaana zamana घड़ियाँ
+tortoise.fill|🐢|slowmo|🐌 slow slows slowly slower slowest dheere dhire धीरे
+hare.fill|🐇|⚡|hare|forward.fill fast faster quickest quick quickly fastlane jaldi तेज तेज़
+arrow.down.circle.fill|⬇️|arrow.down.right|📉|arrow.down.to.line|⤵️|🍂 down fall falling fell dropped below low गिर dropping fallen lower neeche niche गिरा गिरते गिरना नीचे
+arrow.up.circle.fill|⬆️|arrow.up.right|📈|arrow.up.to.line|⤴️|🚀 up rise rising above grow grown growing higher उठ high raising raised climb climbing upar ऊपर उठे उठना
+arrow.right.circle.fill|figure.walk|➡️|arrow.forward|👣|forward.fill|💨|arrow.turn.up.right|location.north.fill|🚶|🚀 away go follow moving move going goes went come coming came ahead forward far दूर जा चल चली आओ doori chalo chal jaana jana gaya aaja motion moved comin gonna goin aao आना जाना गया जाओ ja jaa jaane jaate jaata chala चलीं जाते आता आए आये आते आएगा निकल nikle
+arrow.left.circle.fill|↩️|arrow.uturn.backward|🔙|backward.fill|⬅️ back return returned behind वापस wapas पीछे लौट laut backwards लौटना लौटे मुड़ wapasi lautna
+road.lanes|🛣️|signpost.right.fill|🚦|point.topleft.down.to.point.bottomright.curvepath.fill road street way path lane रास्ते raasta rasta raah freeway avenue boulevard alley streetside crossroad गली gali galiyon गलियाँ गलीयों raaste sadak सड़क गलियों रास्तों सड़कों राहें रास्ता राह राहों पगडंडी raahon rahein galiyan highway
+map.fill|🗺️|🧭|map|globe.asia.australia.fill|🧳|suitcase.fill journey map trip route tour touring tourist journeys adventure musafir musaafir मुसाफिर मुसाफ़िर
+moon.stars.fill|🌙|🌃|moonphase.waning.crescent|🌌|moon.fill|🌉|moon.stars|🌠 nightfall raataan rat शामों रात्रि raati raatiyan raatan
+moon.fill|🌙|🌕|moon.circle.fill|🌒|moon.stars|🌛|🌜 moon evening lunar chand chaand chanda moonlight moonlit crescent mehtab चन्द्रमा चाँदनी चांदनी chaandni chandni चाँद चांद चन्दा moonshine
+cloud.sun.fill|🌤️|cloud.sun|⛅|☁️|sun.haze weather asmaan gagan asman अंबर अम्बर skyward aasmanon falak फ़लक
+sunrise.fill|🌅|sun.horizon.fill|🌄|alarm.fill|🌤️ morning wake waking early subah savera awaken mornings morn savere saveraa सुबहों सवेरे daybreak dawn sunrise सुबह सवेरा भोर
+sunset.fill|🌇|sunset|🌆|🌅|sun.horizon.fill dusk sunset शाम shaam sundown twilight evenings shaamein shaamon शामें
+cloud.rain.fill|🌧️|cloud.heavyrain.fill|☔|💦|cloud.drizzle.fill|🌦️ rain raining बारिश rainy बरसात बरसे baarish barish barsaat बरस बूंदें बूंद raindrop shower pour pouring monsoon rainstorm rimjhim sawan saawan bheega bheegi बारिशें बरसना सावन भीगी भीगा रिमझिम भीगे बूंदों बारिशों बरसती बूँद बूँदें बूँदों बौछार barsa barsaye barse baarishein boondein rainfall raindrops
+cloud.fill|☁️|cloud|⛅|🌥️|smoke.fill बादल cloud clouds cloudy floating float baadal badal drifting fluffy overcast बादलों
+cloud.bolt.rain.fill|⛈️|cloud.bolt.fill|🌩️|🌪️|tornado thunder storm stormy tsunami cyclone thunderstorm thunderous toofan toofaan तूफ़ान तूफान
+wind|💨|wind.snow|🍃|🌬️|🌀 wind air breeze breathe blowing blow flyaway हवा hawa saansein हवाओं windy winds gust blowin gale hawayeen hawayein hawaa आंधी हवाएं हवाएँ आँधी
+lungs.fill|🫁|🌬️|wind|💨 breath breathing saans lungs सांस साँसें saanse saanson exhale inhale breathless सांसें साँसों सांसों
+hand.wave.fill|👋|figure.wave|🙋|hand.raised.fill|✋|hand.wave greetings howdy heyyo
+rainbow|🌈|paintpalette.fill rainbow इंद्रधनुष indradhanush
+cloud.fog.fill|🌫️|smoke.fill|💨|☁️ mist fog haze blurry dusty foggy misty dhua dhuaan धुआँ धुआं धुंध
+drop.fill|💧|drop|💦|drop.circle.fill|🌊 water पानी drop drip wet sweat pani paani waterfall fountain flows flowing drips
+water.waves|🌊|water.waves.and.arrow.down|🌀|🐚|waveform sea waves river wave lake oceans tide pool flood समंदर दरिया nadi samandar dariya lehar लहर samundar sagar salty waters oceanfront seafoam currents current stream lahar lehrein लहरें समुंदर ocean deep किनारा समन्दर सागर लहरों लहराती किनारों किनारे kinaara kinara lehren lehron नदी नदियाँ नदियों dariyaa
+snowflake|❄️|snowflake.circle.fill|🥶|🧊|cloud.snow.fill|☃️ snow ice freezing snowing बरफ़ बर्फ़ barf frost icy thand sardi ठंड सर्दी बर्फ
+flame.fill|🔥|flame|❤️‍🔥|🌋|flame.circle.fill fire flame flames burn burning आग burnt burnin जल जलना aag जलती shola blaze inferno ashes angaar jala jalta jalti जला जलता जली जलते
+bolt.fill|⚡|bolt.circle.fill|🔋|bolt.heart.fill|🔌|bolt.horizontal.fill energy force electricity voltage charge
+globe.americas.fill|🌍|globe.europe.africa.fill|🌐|globe.asia.australia.fill|🌎|globe|🌏 global anywhere everywhere wherever jag sansar जग alam aalam dharti आलम
+building.2.fill|🌆|building.fill|🏙️|building.columns.fill|🌃|🌇 streets building shehar शहर block neighborhood neighbourhood tower shehr nagar नगर शहरों
+house.fill|🏠|house.circle.fill|🏡|🏘️|house home house roof घरों मकान homesick homeward residence cottage gharon aashiyana आशियाना
+eye.fill|👀|eye|👁️|eyes|🧐|eye.circle.fill|binoculars.fill eye look see watch seen sight saw looking seeing gaze view vision peek aankh नजर dekho dekh dekha dekhi देख देखा देखो नैनों nayna looks glances glance glimpse nigaah nigah ankhein akh akhiyaan akhiyan nigahon नजरें निगाह निगाहें आँखो अखियां अंखियाँ
+eyes|👀|👁️|eye.fill|binoculars.fill stare staring watching glare watchin
+hand.raised.fill|🖐️|hand.point.up.left.fill|✋|🤲|hand.raised.fingers.spread.fill|👐|🤝 hand hands reach reaching palm give giving take taking हाथ haath hath givin देने देना देदो haathon hathon हाथों हथेली
+hand.tap.fill|👆|hand.point.up.fill|🤏|hand.draw.fill touch छू छुआ caress softly chhoo choo chuna छूना छुए छूते
+ear|👂|ear.fill|headphones|🎧 ear hear hearing listen heard listening suno suna सुन hears listens sunta सुनाई सुनते
+ear.fill|🎧|👂|ear listenin सुनो सुनना सुनती सुना
+phone.fill|📞|phone.arrow.up.right.fill|📲|phone.bubble.fill|☎️|iphone|📱 number cellphone facetime incoming numbers फोन फ़ोन
+message.fill|💬|bubble.left.and.bubble.right.fill|🗨️|text.bubble.fill|🗣️|ellipsis.bubble.fill|💭|bubble.right.fill talk talking speaking speak reply conversation बताओ spoke meaning mean kaha bolna kehdi bolde बोलना conversations talkin msg speakin talkative gossip bolti bolta bata batao kehta kehti baaten batayein बोलो बोला बोलती कहते बता बताया बताना लफ़्ज़ lafz lafzon
+envelope.fill|💌|envelope.open.fill|✉️|📩|paperplane.fill|📬 letter mail send sent note खत ख़त letters postcard khat chithi चिट्ठी
+camera.fill|📸|photo.fill|📷|camera.viewfinder|🖼️|photo.stack.fill picture photo camera photograph selfie snapshot तस्वीर tasveer pics pic photographin tasveeron tasvir तस्वीरें तस्वीरों
+speaker.wave.3.fill|🔊|speaker.wave.2.fill|📢|📣 blaring volume
+speaker.slash.fill|🤫|🔇|speaker.slash|🕊️|moon.zzz.fill|😌 quiet silence silent hush quietly mute calm peace खामोशी chup shanti चुप खामोश शांति सुकून sukoon khamoshi khamosh noiseless peaceful sukun सुकुन चुपचाप
+music.mic|🎤|mic.fill|🎙️|🎶|waveform.circle.fill sing sings singing voice microphone sung singer humming shouting आवाज़ आवाज awaaz aawaz hummed vocal vocals singin awaz आवाजें आवाज़ें
+exclamationmark.bubble.fill|😮|‼️|exclamationmark.2|😲|😳|😯|exclamationmark.circle.fill woah yelling damn wow oh huh ah aha whoa ohh oho aaa aaaah huhh ay aye ayy eh woo wohoo whoo ouch
+waveform|🎶|waveform.circle.fill|🎧|hifispeaker.fill|🔉|waveform.path bass beat sound vibe vibes rhythmical echo bassline groove remix beatbox sounds stereo
+metronome.fill|🥁|music.note|🎶|🎼 rhythm rhythmic drum drums drumming dhol ढोल ताल taal
+guitars.fill|🎸|music.note|🪕 guitar acoustic chord strings riff
+pianokeys|🎹|🎼|music.note.list piano keys synth keyboard pianist
+record.circle|💿|opticaldisc.fill|📀|dot.radiowaves.left.and.right record vinyl disc disk dj turntable records
+music.note.list|🎼|music.note|🎶|music.quarternote.3 band chorus playlist album track tracks mixtape orchestra instrumental
+radio.fill|📻|antenna.radiowaves.left.and.right|📡 radio frequency broadcast
+figure.run|🏃|hare.fill|💨|figure.run.circle.fill|🏃‍♀️ run running runs chase runnin ran chasing rush hurry भाग daud दौड़ sprint runaway racing bhaag bhaga भागे भागना
+flag.checkered.2.crossed|🏁|🏎️|flag.checkered race finish speed speedway racer
+figure.walk|🚶|shoeprints.fill|👣|figure.walk.circle.fill|🥾|🚶‍♀️ walk walks walked walkin feet steps step travel कदम chalna chalte chali wander wanderin wandering roam strolling stroll chale chalta kadam kadmon चलकर walking walkers streetwalk कदमों चलना चले चलो चलूँ चलता चलते चला चलती राहगीर traveled travelled travelling traveling travels सफ़र सफर safar
+headphones|🎧|airpodspro|beats.headphones headphones earphone earbud buds headset
+airplane|✈️|airplane.departure|🛫|🛩️|airplane.arrival|🛬 parwaaz airline pilot runway
+car.fill|🚗|car.side.fill|🚘|🏎️|steeringwheel|🚙|🚕 drive driving drove wheel riding passenger engine gadi ridin drivin convertible benz coupe garage motor gear wheels cars bmw lambo ferrari gaadi car ride गाड़ी गाड़ी accelerate gasoline drift speeding headlights headlight
+bicycle|🚲|🏍️|🚴|bicycle.circle.fill bike bicycle motorcycle biking
+bus.fill|🚌|🚍|🚎 bus
+ferry.fill|🚢|ferry|🛳️ ship cargo cruise harbor harbour
+sailboat.fill|⛵|🛶|⚓|🚤 anchor boat sail sailing sailor kashti कश्ती sails row rowboat yacht deck rafting नैया नावों नाव नावें नाविक naav
+tram.fill|🚂|tram|🚆|🚇|🚊 train trains railway station रेल rail railroad subway metro
+camera.macro|🌹|🌸|🌷|🌼|🌺|🌻|💐|🏵️|leaf.fill daisy bouquet petal petals blooming blooms floral khile khilna पंखुड़ी
+leaf.fill|🍃|leaf|🌿|🌱|🍀|🍂|🌾 spring leaves leaf grass seed nature plant पत्ता branch roots ivy vines meadow field fields springtime grassland पत्ते पत्तों पत्तियाँ बहार bahaar
+tree.fill|🌳|🌲|tree|🌴|🎄 tree trees forest woods पेड़ wood
+mountain.2.fill|⛰️|🏔️|mountain.2|🗻 mountain mountains hill valley rock stone cliff पहाड़ peak hills rocky canyon ridge pahad pahadon पहाड़ों
+dollarsign.circle.fill|💵|🪙|dollarsign|💰|💸|indianrupeesign.circle.fill|🤑 money coin coins dollar dollars million billion expensive cost paisa paise पैसा पैसे bills bucks bands stacks rupee rupees rupay
+banknote.fill|💰|💵|🤑|💸|banknote|💴 rich cash fortune wealth wealthy riches millionaire billionaire bankroll loaded flex कमाई rupaye रुपया रुपयों रुपये banknotes payday wages
+creditcard.fill|💳|creditcard|🛍️|cart.fill|💸|💲 card paid pay paying spend bought buy spending shopping shop purchase sale expenses spendin
+crown.fill|👑|crown|🤴|👸|🏰 crown royal throne boss reign royalty kingdom emperor empire kingpin queenie badshah बादशाह राज
+gift.fill|🎁|gift|💝|🎀|🎉 gift surprise present surprises
+bell.fill|🔔|bell.badge.fill|🛎️|bell bell chime rings ringing
+diamond.fill|💎|diamond|💍|✨|seal.fill diamond diamonds jewel crystal treasure necklace chain gem ruby emerald heera हीरा jewellery jewelry jewels chains bling
+key.fill|🔑|key|🗝️ key
+lock.open.fill|🔓|lock.open|🕊️|🔑 unlock freed liberation
+lock.fill|🔒|lock.shield.fill|🤫|🔐|lock.circle.fill|🗝️|shield.fill guarded bound raaz राज़
+face.smiling.fill|😊|face.smiling|😁|😄|🙂|😌|😃|🤗|🥰 smile happy smiling face joy smiled happiness fun glad स्माइल मुस्कान khushi muskaan smiley मुस्कुराना खुश khush muskurana smiles happiest grinning grin delight delighted cheery muskura muskuraana मुस्कुरा ख़ुशी ख़ुश मुस्कुराती मुस्कुराहट मुस्कुराता मुस्कुराते मुस्कुराने मुस्कुराया मुस्काई मुस्काना muskurahat muskurata muskurati muskuraye खुशी खुशियाँ खुशियां
+moon.zzz.fill|💤|😴|bed.double.fill|🛌|🌜|cloud.moon.fill sleeping asleep bed sleepy nap slumber doze sleepyhead soya soye सोता सोती
+bird.fill|🕊️|🐦|bird|🦅|🪶|🦜 bird birds dove wing feather पंछी पक्षी sparrow swan parinda parinde panchi परिंदा परिंदे
+book.fill|📖|books.vertical.fill|📚|📔|text.book.closed.fill|📜 story read storybook history chapter kahani reading tales diary stories storyteller kitaab kitab dastaan daastaan किताब दास्तान कहानियाँ कहानी किस्सा कहानियां कहानियों kahaniyan
+brain.fill|🧠|💭|lightbulb.fill|bubble.left.fill|🤔|brain.head.profile brain mind think thinking thought thoughts know knew idea सोच ख़याल सोचता soch khayal thinkin knows knowledge socha sochna सोचो सोचा सोचना ख़्याल ख्याल खयाल
+brain.head.profile|💭|🧠|lightbulb|🤔 knowing understand understood suppose learn learning imagination imagine सोचूँ सोचूं सोचते samajh sochu learned understanding samjhe समझ समझा समझना
+person.3.fill|👥|person.3.sequence.fill|👪|🫂 gang group squad crew
+party.popper.fill|🎉|🎊|🥳|🎈|sparkles party celebration celebrating festival partyin fiesta carnival club concert rave
+heart.circle.fill|💝|heart.fill|💗|🤗|heart.text.square.fill|🫂|💞 care caring warm warmth comfort kindness kind gentle tender affection kindly
+waveform.path.ecg|💓|heart.fill|🫀|💗|waveform.path|💖 health dhadkan धड़कन साँस धड़कनें dhadkane dharkan धड़कता धड़कती धड़कनों
+mouth.fill|👄|💋|😚|💄 lip mouth taste tongue bite lipstick lips hoth honth होंठ होंठों
+hands.clap.fill|👏|🙌|hands.clap clap cheer applause celebrate cheering clapping जश्न जश्नों त्योहार
+hand.thumbsup.fill|👍|👌|checkmark.seal.fill|💯|🤘|🙌|✅|hand.thumbsup|😎 okay ok right ठीक yay yep yaah yuh yea yeaa
+checkmark.circle.fill|✅|✔️|checkmark.seal.fill|💯|☑️ sure true truth real certainly exact honest honestly truly sach सच सच्चा सच्ची
+hand.thumbsdown.fill|👎|🙁|❌|hand.thumbsdown|😒 bad worst worse wrong बुरा buri buray
+hand.raised.slash.fill|🚫|🙅|xmark|✋|❌|⛔|🙅‍♀️ refuse nai
+bed.double.fill|🛏️|🛌|bed.double pillow blanket bedsheets mattress
+door.left.hand.open|🚪|house.fill|🔑|door.right.hand.open door open enter exit outside inside opened entrance hallway corridor दरवाज़ा दरवाजा darwaza
+film.fill|🎬|📽️|🎥|film|📺 movie scene video show cinema screen film actor
+arrow.triangle.2.circlepath|🔄|🔁|repeat|🌀|arrow.clockwise|🔃|repeat.1 repeat turning turn change changing round circle cycle returning changed turns घूम घूमते whirl repeating loop reverse turnin घूमना
+location.fill|📍|🔍|location.magnifyingglass|🧭|map.fill|🗺️|mappin.circle.fill search where somewhere nowhere destination ढूंढ finding khoj dhundhu खोई ढूँढूँ ढूँढे
+mappin.and.ellipse|📍|📌|mappin|🧭|location.circle.fill|🗺️ here there near close closer miles पास यहाँ वहां yahan wahan paas करीब kareeb qareeb nazdeek nearby dooriyan dur yaha yahaan waha wahaan वही वहाँ
+pawprint.fill|🐾|pawprint|🐕|🐈 animal
+paintpalette.fill|🎨|paintbrush.fill|🌈|🖌️ color colour colorful coloured paint painting neon रंग रंगों rang colors colours colourful multicolor rango rangin rangeen रंगीन
+comb.fill|💇|scissors|💈|🪞 hair curl curls curly बाल zulfein zulf hairstylist zulfon baal zulfien जुल्फ़ बालों
+scissors|✂️|scissors.circle.fill|🔪 cut cutting cuttin cuts slice
+shoeprints.fill|👟|👞|👠|🥾|👣 shoes shoe boots sneakers footprint heel heels jordans kicks
+eyeglasses|👓|👀|eye.fill glasses lens specs
+sunglasses.fill|🕶️|😎|eyeglasses sunglasses shades
+tshirt.fill|👕|👗|🧥|👔|👚|👖 shirt dress clothes jacket wearing wear jeans skirt hoodie sweater fashion outfit suit style
+umbrella.fill|☂️|☔|umbrella umbrella parasol
+cup.and.saucer.fill|☕|🍵|🫖|cup.and.saucer tea coffee cup chai चाय espresso cafe caffeine latte coffees mug
+wineglass.fill|🍷|🍸|🍻|🥂|🥃|🍾|🍺|🍹|🍶 wine drink drinking glass bottle beer champagne liquor whisky sippin शराबी jaam
+fork.knife|🍽️|🍕|🍔|🥣|fork.knife.circle.fill eat breakfast lunch meal restaurant feast
+birthday.cake.fill|🍰|🎂|🧁 cake
+gamecontroller.fill|🎮|🕹️|gamecontroller|🎲 game playing play player gaming games playin
+flag.fill|🏁|🏆|flag|🚩 win victory winning jeet जीत
+trophy.fill|🏆|🥇|🏅|rosette|🎖️ winner won prize champion trophy medals award legend
+questionmark.circle.fill|❓|🤔|questionmark.bubble.fill|❔|⁉️|💭|questionmark why what how who question ask asking answer doubt क्यों क्या kyun kyu kya kaise kahan कौन कहाँ कैसे सवाल kyon sawal क्यूँ किस किसे कहां kyoon kaun kis when
+exclamationmark.triangle.fill|⚠️|😨|🚨|exclamationmark.octagon.fill|😰|😱 danger dangerous warning fear scared afraid trouble worry worried risk डर dar fearful panic anxiety fears dare डरना
+xmark.circle.fill|❌|🛑|xmark|🏁|🔚|stop.fill enough over खत्म final last ended khatam खतम ख़त्म
+pause.circle.fill|⏸️|pause.fill|🛑 pause rest
+sparkle.magnifyingglass|🔍|🔎|magnifyingglass explore discovered
+bandage.fill|🩹|❤️‍🩹|bandage|💊 heal healing scars scar wound healed recover recovery cure
+cross.case.fill|🏥|💊|🩺|💉|🏨 doctor sick medicine hospital pill medication surgery nurse
+figure.fall|💥|🩹|exclamationmark.triangle.fill accident slip
+heart.text.square.fill|💌|💗|heart.circle.fill|😌|🥺|💭 confession confess emotional emotion jazbaat ehsaas ehsas एहसास जज़्बात
+music.quarternote.3|🎶|🎼|🌙 lullaby lullabies lori लोरी
+figure.2.and.child.holdinghands|🧒|👶|🧸|🚸 child kid children childhood bachpan बचपन young youth beta बच्चा बच्चे
+equal.circle.fill|⚖️|equal|👯|🪞 same equal alike match similar identical twins matching
+theatermasks.fill|🎭|🤥|theatermasks|🃏 acting pretend fake drama lie lying pretending lies liar excuse jhooth jhut jhootha झूठ झूठा
+figure.wave|👋|🤚|hand.wave.fill waving gesture waved
+balloon.2.fill|🎈|🎊|balloon.fill balloon balloons
+handbag.fill|👜|🎒|👛|💼|🧳 bag handbag suitcase cases bags backpack luggage
+paperplane.fill|📨|paperplane|✈️|📥|💌 inbox delivery delivered
+person.fill|person.crop.circle|person.wave.2.fill|👤|🪞|person.crop.square|🙋|person.circle mereko
+figure.stand|🥀|person.fill|😔|moon.fill|🚶|🌑 तन्हा तन्हाई tanha tanhai lonesome empty hollow emptiness tanhaai
+person.fill.questionmark|👤|🕵️|person.crop.circle.badge.questionmark|🎭 someone somebody anybody stranger strangers unknown mystery mysterious anyone
+person.2.fill|👭|🤝|👬|person.2.circle.fill|🫂|👥|hands.sparkles.fill friends friend friendship buddy bestie दोस्त यार dost yaar yaara homie homies pals bromance dosti mitra यारा saheli yaron doston यारों दोस्तों दोस्ती
+figure.2|👫|person.2.fill|💑|🫂|💕|person.2.circle.fill|💞 pair couple both साथ दोनों jodi dono saath humsafar soulmate partner saathi sathi साथी हमसफ़र lovers saiyaan humdum humdam जोड़ी हमदम
+house.fill|👪|figure.2.and.child.holdinghands|🏡|🫂 family brother sister cousin parents mom mum mother dad father daddy papa mama ma mommy maa sibling bhai didi amma माँ मां भाई बहन पापा daughters daughter son बेटा बेटी रिश्ते परिवार कुटुंब
+heart.fill|💍|💐|💒|👰|🤵|💎 marry married marriage wedding bride groom marrying proposal shaadi शादी
+mouth.fill|💋|😘|😚|😙|💏|heart.fill|💌 kiss kissed kisses kissing kissin smooch chum choom chooma चूम चूमा
+heart.fill|🥰|💝|💘|💓|🤍|🌹|heart.circle.fill|💞 baby babe honey darling dear sweetheart jaanu soniye maahi mahi sajna sanam jaaneman जान सनम जानम bae sweetie jaanam dilbar sajan जानू जानें दिलबर माही जानेमन
+heart.fill|💓|heart|💗|heart.square.fill|💘|🫀|waveform.path.ecg|❤️|💕 heart hearts दिल dil दिलों dilon दिल्लगी
+heart.slash.fill|💔|🥀|😢|❤️‍🩹|💭|clock.arrow.circlepath miss missing separation बिछड़ juda distance missin missingyou separated apart bichde bichadne बिछड़े missed chhoda दूरियाँ जुदा जुदाई judaa judai judaai judaayi
+heart.slash.fill|💔|🩹|😣|bandage.fill|🤕|😢 hurt hurting pain painful दर्द dard hurts wounded aching ache aches suffer suffering दर्दों dukh dukhi takleef तकलीफ़ दुख
+hand.raised.fill|🙏|❤️‍🩹|😔|🕊️|heart.fill regret sorry forgive forgiveness apology apologies apologize mercy meherbani maaf माफ माफ़ माफ़ी
+heart.circle.fill|🫂|🤗|💕|🤝|person.2.fill|🥰 hug cuddle hugs hugging embrace arms arm shoulder baahon bahon बाहों गले बाँहों
+hands.sparkles.fill|💫|🙏|🌈|sparkles|🕊️|💖 heaven angel hope hoping believe faith trust trustin hopeful believein believing trusted belief pray praying god blessings blessing blessed holy umeed ummeed bharosa yakeen rab khuda allah duaa दुआ यक़ीन खुदा ख़ुदा रब रब्बा भगवान दुआएँ दुआओं rabba dua duayein prayer prayers आशा उम्मीद उम्मीदें आशाएँ
+heart.circle.fill|💭|🥺|💘|💓|💫|🤲|heart.fill चाहो चाहे चाहती चाहना चाहा चाहता चाहूं चाह chahun chahta chahti desire need needed want wanted wanting चाहिये चाहिए wanna gotta needin longing chahe chahiye chahoon chahu
+hands.sparkles.fill|⚡|🌙|💫|🕊️|sparkles|💖 jaan soul spirit soulmates spiritual rooh ruh रूह आत्मा
+heart.text.square.fill|🤝|heart.circle.fill|💍|🔒|🤞 promise promises vaada vada वादा promised vow swear sworn kasam वादे कसम
+eye.slash.fill|🙈|🤫|🔐|eye.slash blind hide hiding hidden hides unseen invisible chupana chhupa छुपा छिपा
+moon.stars.fill|🌙|🌌|🌠|✨|cloud.moon.fill|💭|💫|🦋|wand.and.stars dream dreams dreaming ख्वाब khwab khwaab sapna dreamt dreamed dreamin khwaabon khwabon khwabo sapno sapnon sapnaa sapne sapney सपनों सपनो सपना सपने ख्वाबो ख़्वाबो ख़्वाबों ख्वाबों ख़्वाब ख्यालों
+moon.zzz.fill|😱|🌚|👻|😰 nightmare nightmares
+cloud.rain.fill|😢|😭|drop.fill|😿|🥲|💧|😔|💔 cried tears tear cry crying weep aansu आँसू आंसू aansoo आँसुओं aansuon cries cryin weeping sob sobbing रो रोया रोना रोती rona roya
+cloud.rain.fill|😔|🥺|😞|☁️|🥀|💔|😟|😓 sad sadness sorrow unhappy depressed sigh gloomy udaas udas उदास गम ग़म
+bolt.fill|😡|🤬|😤|💢|🔥|🌩️ rage angry mad hate hated hating anger hatred furious jealous jealousy nafrat gussa गुस्सा नफ़रत नफरत
+face.smiling.fill|😂|🤣|😆|😄|🤭|😹|😅 laugh laughing funny हँसी hasi hansi hahaha हंस हँस laughed laughs joke jokes haha lol lmao हँसता हँसती हँसकर हँसते हंसना हँसना hasa hansna
+face.smiling|😜|🤪|😵‍💫|🙃|😝|🌀|🤯 crazy wild madly pagal deewana deewani diwana diwani madness deewane paagal पागल दीवाना दीवानी दीवाने
+sparkles|🌹|🌸|💕|😍|✨|🥰|💎|🌷|🦋 beautiful beauty pretty cute lovely खूबसूरत haseen khoobsurat सुंदर सुन्दर haseena pyari adorable khubsurat ख़ूबसूरत प्यारी प्यारा pyara हसीं हसीन हसीना खूबसूरती ख़ूबसूरती सुंदरता हसीनों
+sparkles|🌟|🌠|✨|star.fill|☄️|💫|🌌|⭐ stars starlight cosmos milkyway constellation tare सितारों सितारे सितारा तारें तारों तारे taare sitaaron sitaron sitaare
+lightbulb.fill|💡|✨|sun.max.fill|🔆|🕯️|sparkles|💫 shine shining glow bright shinin glowing चमक रोशनी चमकते noor नूर roshni light lights उजाला चमकीला lit shines brightness flash shimmer beam चमके चमकता चमकी चमकना चमकें चमकती रौशनी चमकूँ roshini chamke chamak chamakta
+moon.fill|🌑|🌒|cloud.moon.fill|🌚|🌓|moon.stars.fill andhera अंधेरा
+flame.fill|🕯️|🔥|🏮 candle candles candlelight diya दीया lantern lanterns दीपक दीप दीपों दिये रोशन रौशन चिराग chirag
+sparkles|🎆|🎇|✨|party.popper.fill firework fireworks cracker patakha पटाखा
+burst.fill|💥|🧨|bolt.fill|🔥 blast crash boom bang explode explosion explosive collide dynamite
+globe|🌏|🪐|globe.americas.fill|🌍|🌎|🌐 world earth planet दुनिया around duniya jahaan जहां जहाँ jahan जहान संसार worldwide duniyaan धरती
+moon.stars.fill|🪐|🚀|🌌|🛰️|👨‍🚀|🌠 galaxy universe space mars jupiter astronaut neptune satellite cosmic
+figure.pool.swim|🏊|🤿|🌊|💦|🐬 swim drowning drown diving dive underwater swam diver dives
+sun.max.fill|🏖️|🏝️|🐚|🌴|🌊 beach shore coast sandy island tropical seaside paradise goa
+snowflake|🧊|🥶|❄️|🌨️|☃️ winter cold frozen chilly colder coldest ठंडी ठंडा
+sunglasses.fill|😎|🆒|🧊|👌|🤙 cool chill swagger swag stylish swaggy dope
+flame.fill|🔥|🌶️|🥵|☀️ summer heat hot hotter hottest spicy garmi गर्मी
+thermometer.sun.fill|🤒|🌡️|🩺 fever temperature
+cloud.fog.fill|🚬|💨|🌫️|smoke.fill smoke smoking smokes smokin cigarette cigarettes cig cigar lighter hazy smoky incense
+hourglass|⌛|backward.fill|📆|clock.arrow.circlepath|⏳ past ago old older vintage guzra guzre बीते गुज़रे
+calendar|📅|📆|calendar.circle.fill|🗓️ someday today aaj kal आज कल साल aajkal tomorrow yesterday days months year years weekend week month monday tuesday wednesday thursday friday saturday sunday date calendar saal aajka हफ़्ते
+clock.fill|⌚|⏱️|clock.badge.fill|🕰️|⏰|timer second ghadiyan seconds tick ticking
+repeat|🔁|arrow.clockwise|🔄|repeat.1|↩️|arrow.triangle.2.circlepath again rewind phir fir फिर replay repeated दोबारा dobara once twice
+pause.circle.fill|⏸️|hand.raised.fill|✋|🛑|⚓ stay staying ruk रुको standing रुका rukna still freeze stop ठहर stopped rukja रुक
+heart.fill|🌱|waveform.path.ecg|🫀|🌍|💓|🌿|🦋 life alive live living zindagi zindgi jeena ज़िंदगी जिंदगी ज़िन्दगी जिन्दगी जिए जीना jindagi jeevan jeene lives जीवन जी जीने जीते जिंदा ज़िंदा
+heart.slash.fill|🥀|🪦|💀|🕊️|🌑 die death dead dying grave funeral afterlife maut mar marna मौत मर मरना
+photo.stack.fill|📸|📷|💭|🖼️|book.fill|📝|clock.arrow.circlepath|📔 memories memory remember remembered याद yaad yaadein forget forgot rememberin remembering remind reminders recall forgotten yaade yad yaadien yaado भूला bhool bhula bhoolna भूल यादों यादें यादो yaadain yaadon
+figure.walk|👣|🚶|👋|💨|door.left.hand.open|🛣️|figure.wave gone goodbye leave leaving left farewell अलविदा alvida bye छूट chhod chhodna छोड़
+hand.raised.fill|🤝|👐|🤲|💪|✊|hand.raised.fingers.spread.fill|🤗 hold held holding grab catch caught थाम holdin grip thama thaam पकड़ा
+hand.tap.fill|🤲|🫀|💭|💗|heart.text.square.fill|⚡ feel touched touching feelings feeling felt feelin feels
+hand.point.up.fill|👆|🤞|☝️|👇|hand.tap.fill finger fingers point pointing
+figure.strengthtraining.traditional|💪|🏋️|bolt.fill|🦾|👊 power strong strength stronger strongest tough muscles muscle powerful
+speaker.wave.2.fill|🗣️|💬|quote.bubble.fill|🎤|📢|💭|text.bubble.fill tell told say saying said word बोल कह बात bol keh kaho baat baatein tellin telling कहा कहो words बोलूं बोलूँ बातें बातों बोलते कहूं बोले बोली लफ्ज़ लफ़्ज़ों कहें कहता कहे कहती कहूँ कहना kehna kahoon kahun bolo bolu kehdo
+ear.fill|🤫|💬|👂|🌬️ whisper whispering whispers secretive
+message.fill|📱|📲|📩|bubble.left.fill|💬|📨|iphone phone text message chat mobile texts dm texted texting messages messaging whatsapp callin
+phone.fill|📞|☎️|phone.arrow.up.right.fill|📲|phone.arrow.down.left.fill|🤙 call calling ring telephone dial called ringtone
+bolt.fill|⚡|💥|bolt.horizontal.fill|🎸|🔋 lightning electric bolt charged thunderbolt bijli बिजली
+wallet.pass.fill|💳|👛|💰|💵|🪙 purse wallet pocket pockets
+💿|🪙|🥈|⚪ silver platinum
+crown.fill|👑|🤴|🏰|crown|🦁 king prince raja राजा shah
+crown.fill|👑|👸|🌹|crown|💎 queen princess rani रानी
+bus.fill|🚚|🛻|🚛|truck.box.fill truck pickup van
+car.fill|🚖|🚕|car.side.fill taxi cab uber
+leaf.fill|🦋|🌸|🪶 butterfly butterflies titli तितली
+leaf.fill|🍁|🍂|🌾 autumn harvest
+pawprint.fill|🐶|🐕|🐾|🦮 dog puppy pet dogs puppies pup doggy
+cat.fill|😺|🐈|🐱|🐾|😻 cat kitty cats kitten kittens meow
+pawprint.fill|🐅|🐯|🦁|🐆 jungle tiger lion beast sher शेर
+🟡|💛|🌻|🌼|☀️ yellow peela पीला
+💙|🦋|🔵|🌀|🟦|💧 blue नीला neela blues नीली
+❤️|🔴|🌹|🍒|💋|🟥 red scarlet crimson laal lal लाल
+💕|🌸|🌷|💗|🎀|💞 pink rosy gulabi गुलाबी
+💜|🟣|🟪|🔮|🍇 purple violet lavender
+💚|🍀|🟢|🌿|🟩 green hara hari हरा हरी
+🧡|🍊|🟠|🟧 orange
+🖤|🌑|⚫|♠️|🕶️ black kala kaala काला काली
+🤍|⚪|☁️|🕊️|❄️ white snowwhite safed सफेद
+🤎|🟤|🟫|🍂 brown
+circle.lefthalf.filled|🌫️|🌑|☁️ grey gray
+heart.fill|🌹|💘|heart.circle.fill|🥰|💌|💞|heart|😍|💝|❤️‍🔥|💗|face.smiling|💋 love loved lover प्यार loving luv adore crush beloved romance romantic passion ishq pyar pyaar mohabbat mohobbat chahat aashiq prem इश्क इश्क़ मोहब्बत आशिक प्रेम चाहत adored luvin lovin fond dearest raabta yaari luvs amour ishqiya ishqzaade mohabbatain muhabbat mohobat ishqaa प्यारों आशिकी aashiqui ashique chaahat प्रेमी साजन प्रेमियों चाहतें इश्क़ मुहब्बत इश्किया मोहबत चाहूँगा चाहूँ चाहने pyaara pyaari ishqiyan premika dilruba dilrubaa mehboob mehbooba जानिया पिया प्रीत प्रिय प्रीतम प्रेमिका महबूब महबूबा
+person.fill|👉|figure.wave|hand.point.right.fill|🙋|person.wave.2.fill|hand.point.left.fill|👋|person.circle|🤟 you your yours yourself tum tu tera teri tere tujhe tenu tainu तुम तू तेरा तेरी तुझे तुझ tujh u ur तेरे तुम्हें तुमसे तुम्हारे तुम्हारा तुम्हारी तुझसे tumhari tumhara tumse tumhe tujhme tujhse tujhay
+person.crop.circle|🪞|person.fill|👤|person.crop.square|🙋|figure.stand|hand.raised.fill me mine meri mera mere mujhe mainu मेरे मेरा मेरी मुझे my mujhme mujh अपनी अपना मुझ ख़ुद अपने
+person.fill|👤|figure.stand|person.circle|🚶‍♀️|figure.wave her girl woman ladki kudi लड़की she hers bandi girls lady women girlfriend soni लड़कियाँ कुड़ी
+person.fill|👤|figure.stand|person.circle|🚶|figure.wave him boy man ladka munda लड़का he his banda boys men guy boyfriend बंदा
+person.3.fill|👥|👪|person.2.fill|🫂|person.3.sequence.fill everybody they their people crowd them everyone community public logon लोग
+person.crop.circle|👤|figure.stand|🚶|🪞|person.fill|🙋|person.wave.2.fill myself khud खुद i मैं
+person.2.fill|🤝|figure.2|🫂|person.2.circle.fill|👫|👥|🙌 together us we हम hum sang संग along
+figure.stand|👤|person.fill|🚶|🌑 alone lonely loneliness nobody solo loner akela akeli अकेला अकेली single
+paperplane.fill|🚀|airplane|🛫|🛩️|✈️ plane flight airport jet planes airplane
+bird.fill|🕊️|🪶|🦋|🦅|wind|🍃|✈️ fly flying flew wings उड़ udna flyin उड़ना उड़ान soaring soar udaan ud udte उड़ते उड़े
+globe.asia.australia.fill|🌏|🗺️|globe|🧭 desh country watan india bharat देश भारत वतन
+music.mic|🎙️|🎤|mic.circle.fill|🎧|waveform|speaker.wave.3.fill verse rhyme lyrics rap rappin rapping rapper bars flow spit freestyle studio stage gig
+music.note|🎶|music.note.list|🎼|music.quarternote.3|🎧|music.mic|🎤 song music melody songs गीत tune lyric harmony anthem gaana gana geet गाना गाने संगीत धुनों गीतों गुनगुनाना सुर sur dhun melodious singalong symphony symphonies soundtrack gaane gaata gaati gunguna sangeet गा गाऊँ गाता गाती गुनगुनाए गुनगुना सुरों गाते gaate gaaya suron साज़ साज धुन धुनें राग सितार सरगम
+music.note|🎶|waveform|🎤|music.quarternote.3|🥁 ooh hummin oooo oooh ahh la lala lalala da dum naaa naana nanana hmm mmm
+figure.dance|💃|🕺|music.note|🎉|🎶|figure.socialdance dance dances dancing danced dancin dancer nach nachdi नाचे grooving nachna nachde sway swaying moves dancefloor thumka naach nacho naachna nachda नाचो नाचते नाचती झूमे jhoom नृत्य नाच नाचा नाचना झूम झूमना झूमती झूमते jhoome jhoomte
+figure.boxing|🥊|👊|shield.fill|⚔️|💪 fight fighting fought brave courage fighter battle war warrior soldier enemy enemies takkar jung जंग लड़ लड़ाई
+target|🎯|scope|🏹|arrow.up.right.circle.fill aim target goal arrow shot focus hit bullseye nishana निशाना
+shield.fill|🛡️|lock.shield.fill|🔐|🤝 safe safety protect protection shield protectin save saved बचा बचाना
+bolt.heart.fill|⚡|💓|heart.fill|waveform.path.ecg धड़क heartbeat pulse dhadak dhadakta धड़के धड़का dhadke beats heartbeats
+drop.fill|🩸|heart.fill|💉|🫀 blood bleed bleeding veins khoon खून लहू lahu
+lock.open.fill|🔓|🕊️|lock.open|🗝️|🔑 free release escape unlocked azaad azadi azaadi आज़ाद आज़ादी liberty freedom
+lock.fill|🔐|🗝️|lock.shield.fill|🔒|lock.circle.fill|🛡️ lock locked secret privacy private secrets guard password pin
+wallet.pass.fill|💳|creditcard.fill|💸|💰|💵|banknote.fill|🪙 broke price earned earn salary rent loan debt bank paycheck racks cheque business
+briefcase.fill|💼|hammer.fill|🛠️|⚒️|gearshape.fill work working works grind hustle hustling busy job office workin kaam काम
+graduationcap.fill|🎓|📚|book.closed.fill|✏️|🏫 school college class teacher student exam lesson university lessons study studying
+paintbrush.fill|🎨|🖌️|pencil.and.outline|🖼️ painted artist sketch draw drawing drawn canvas arts art
+hourglass|⏳|pause.fill|⌛|timer|clock.fill wait waiting इंतज़ार intezaar intzaar इंतजार waited intezar intazaar waits waitin foreverwait
+clock.fill|⏱️|clock.arrow.circlepath|⌚|⏲️|🕰️|⏰|timelapse time समय moment waqt lamha वक़्त वक्त पल लम्हे lamhe moments lamhon palon lamhein पलों ghadi pal palbhar लम्हा लम्हों पलभर
+sparkles|🤩|star.fill|💯|💎|🌟|✨ perfect gorgeous amazing best flawless कमाल brilliant awesome superb finest excellent kamal
+dollarsign.circle.fill|🪙|💎|✨|🏆|seal.fill|🥇 sona gold golden सोना
+sparkles|🌷|🌻|🌱|🌸|leaf.fill|🌼 garden bloom flower flowers phool blossom kali कली phoolon khilte खिलें खिलता खिले खिलते खिली खिलना फूल फूलों बाग़ बाग बगीचा खुशबू ख़ुशबू khushboo khushbu
+leaf.fill|🌹|🥀|🌷|💐 rose गुलाब gulab roses gulaab gulaabon गुलाबों
+moon.stars.fill|🦉|🌙|😴|🌌|cloud.moon.fill midnight sleepless late रातभर insomnia आधी raatbhar
+cloud.sun.fill|☁️|🌤️|cloud.fill|⛅|sun.haze.fill|🌌 sky skies आसमान aasman aasmaan आसमां गगन
+point.topleft.down.to.point.bottomright.curvepath.fill|🌉|🌁|road.lanes bridge bridges pul पुल
+building.2.fill|🏙️|🌆|building.fill|🌃|🌇 city downtown skyline cities metropolis urban delhi mumbai दिल्ली मुंबई
+location.fill|🗺️|🏡|mappin.and.ellipse|📍|location.circle.fill town village sheher place shahar hometown places गांव गाँव
+house.fill|🚪|🪟|bed.double.fill|🏡 घर room apartment ghar bedroom rooms flat
+window.horizontal|🪟|🏠|house.fill window windows खिड़की खिड़कियाँ खिड़कियों khidki khidkiyan
+wineglass.fill|🥂|🍾|🍷|🍸|🍹|🍻|🥃|🍺 drunk शराब nasha नशा whiskey vodka gin cheers bar sip sharab जाम tipsy drinks booze tequila rum drinkin drunkin पीता
+birthday.cake.fill|🎂|🎈|gift.fill|🎉|🥳 birthday
+heart.fill|🍯|🍫|🍬|🍭|💝|🧁 sweet sweets sugar candy sugary chocolate sweetness meetha meethi मीठा मीठी
+leaf|🍎|🍏|leaf.fill apple apples
+leaf.fill|🍓|🍒|🍇|🫐 berry berries cherry strawberry cherries
+leaf.fill|🍋|🍸|🍹 lemon lemonade lime
+sun.max.fill|🥭|🍍|🍉|🥥 mango pineapple coconut watermelon fruit fruits juice
+fork.knife|🍕|🍔|🍟|🍽️|🥘|🥡 food dinner hungry eating pizza burger fries foodies takeaway खाना
+sun.haze.fill|🌵|🏜️|🐪|☀️ heatwave sand desert thirsty dry pyaas प्यास
+flame.fill|🐉|🔥|🐲 dragon dragons
+pawprint.fill|🦊|🐺|🐾 wolf wolves fox howling howl
+pawprint.fill|🐴|🐎|🏇|🎠 horse horses stallion pony
+bird.fill|🦉|🌙|🌚 owl
+bird.fill|🦅|🪶|bird eagle hawk
+water.waves|🐠|🐟|🐬|🐋|🐳 swimming fish dolphin whale shark
+leaf.fill|🐝|🍯|🌻 bee bees buzz buzzing honeybee
+leaf.fill|🐍|🌿|🐉 snake snakes venom poison poisonous zeher ज़हर
+ant.fill|🐜|🐞|🐛 bug bugs ant insects
+sparkles|🦄|🌈|✨|🪄 fantasy fairy fairytale unicorn
+theatermasks.fill|🤡|🎪|🤹 clown circus mask clowning
+crown.fill|😈|🔥|👹|👿|flame.fill devil demons demon evil wicked hell devilish shaitan शैतान
+moon.fill|👻|🎃|🌑|👀 haunted ghost ghosts spooky spirits
+wind|🌪️|💨|🌀|🌬️ hurricane spin spinning tornado twist whirlwind
+airplane|🚀|✨|🛸|🌌|🛰️ orbit rocket spaceship launch alien
+sparkles|🌠|☄️|💫|⭐|star.fill comet stardust shootingstar meteor meteors constellations starry
+hare.fill|🐇|🐰|hare rabbit bunny
+hand.thumbsup.fill|👍|🙌|✨|🌟|👌|💯|checkmark.seal.fill good great fine nice alright better अच्छा बढ़िया acha achha अच्छी अच्छे
+hand.thumbsup.fill|👍|🤟|✅|hand.thumbsup|💯|👌|😎|🙌 yes yeah haan हाँ yup yeahh yess yehh ha haa han हां
+hand.raised.slash.fill|🙅|🚫|xmark|👎|⛔|✋|❌ no never nope nahi nahin ना नहीं naah nhi nah naheen नही
+heart.slash.fill|😔|🥀|😢|😞|📉 lose losing loser loss
+magnifyingglass|🧭|🗺️|location.fill|🔍|🔎|📍 find found searching lost तलाश khoja discover searchin kho खो खोया ढूँढ seek lookin khoya
+lock.fill|🫂|🤲|heart.circle.fill|🔒 keep kept keeping
+waveform.path.ecg|🦋|💫|✨|🌱|sunrise.fill new start begins begin beginning begun born fresh reborn नया नई
+lightbulb.fill|🔋|⚡|✅|gearshape.fill|💡|bolt.fill awake ready prepared switch
+checkmark.circle.fill|✔️|✅|🏁|checkmark done end ending finished complete finally ends
+exclamationmark.circle.fill|‼️|❗|😮|🗯️|💥 loud louder scream shout noise yell
+moon.zzz.fill|😴|🌙|😪|💤|🛌 sleep tired नींद neend exhausted lazy yawn
+figure.wave|👋|🙋|hand.wave.fill|🤝|🙂 hello hey hi welcome hola namaste नमस्ते hiya
+star.fill|💫|🪄|🌠|sparkles|🌟|🌈 magic wish wishing wishes wished wishin
+face.smiling|😳|🙈|🥰|☺️ blush shy shame sharma शर्म शर्माना
+eye.fill|😍|🤩|eyes|👀|✨ eyes आँखें nazar aankhen aankhein aankhon naina नज़र आँख आंख आँखों आंखों नैन नयना नैना nazron nazrein nain aankhe आँखे नज़रें आंखें आंखो निगाहों नज़रों अखियाँ अंखियां ankhon ankhen ankho nigaahein nigahein aankho naino nainon
+moon.fill|🕶️|🌘|🌑|moon.stars.fill darkness dark shadow shade shadows blackness
+book.closed.fill|📖|📕|📚|🖋️|book.fill book page novel pages books
+moon.stars.fill|🌠|🕛|🌙|🦉|🌃|moon.fill|🌌|🌉 night रात raaton nights tonight raaten रातों रातें raatein raate raatey raato raat
+clock.fill|🕐|⏰|🕰️|⌚ minute minutes clock hour hours घड़ी

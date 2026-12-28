@@ -169,7 +169,7 @@ fn field(flower: bool) -> &'static [Dot] {
 struct Target {
     pos: Vec2,
     start: f32,
-    light: bool,
+    color: Option<Color32>,
 }
 
 #[derive(Default)]
@@ -179,8 +179,10 @@ struct Lettering {
 }
 
 impl Lettering {
-    fn add(&mut self, text: &Ink, c: Vec2, size: f32, start: f32, light: bool) {
+    fn add(&mut self, text: &Ink, c: Vec2, size: f32, start: f32, tint: Option<Color32>) {
         let pixels = text.pixels();
+        let mask = pixels.as_luma8();
+        let emoji = pixels.as_rgba8();
         let dim = text.em * size;
         if dim.min_elem() <= 0. {
             return;
@@ -195,14 +197,17 @@ impl Lettering {
             while x < rect.right() {
                 let col = (pixels.width() as f32 * (x - rect.left()) / dim.x) as u32;
                 let row = (pixels.height() as f32 * (y - rect.top()) / dim.y) as u32;
-                if let Some(pixel) = pixels.get_pixel_checked(col, row)
-                    && pixel[0] > 100
+                let rgba = emoji.and_then(|img| img.get_pixel_checked(col, row));
+                if mask
+                    .and_then(|img| img.get_pixel_checked(col, row))
+                    .is_some_and(|p| p[0] > 100)
+                    || rgba.is_some_and(|p| p[3] > 100)
                 {
                     let delay = 0.049 * (x - rect.left()) / dim.x + 0.035 * random(self.dots.len());
                     self.dots.push(Target {
                         pos: vec2(x, y),
                         start: start + delay,
-                        light,
+                        color: rgba.map(|p| Color32::from_rgb(p[0], p[1], p[2])).or(tint),
                     });
                 }
                 x += step;
@@ -307,7 +312,7 @@ fn lettering(p: &Painter, line: &Line, page: [usize; 4], prefs: &Prefs, flower: 
         // Leave room for the type and use at most one symbol per particle group.
         if !marked && width + 1.05 <= 5.6 {
             for (i, (_, mark, _)) in span.zip(&mut parts) {
-                if let Some(symbol) = lyric_mark(p, &line.words[i]) {
+                if let Some(symbol) = lyric_mark(p, line.marks[i]) {
                     *mark = Some(symbol);
                     width += 1.05;
                     marked = true;
@@ -336,7 +341,7 @@ fn lettering(p: &Painter, line: &Line, page: [usize; 4], prefs: &Prefs, flower: 
                     center + vec2(word_left(x, em * 0.95, 0., rtl) + em * 0.475, y),
                     em * 1.03 / mark.em.max_elem(),
                     start,
-                    true,
+                    Some(prefs.colors[1]),
                 );
                 x += em * 1.05;
             }
@@ -349,7 +354,7 @@ fn lettering(p: &Painter, line: &Line, page: [usize; 4], prefs: &Prefs, flower: 
                     ),
                 em,
                 start,
-                false,
+                None,
             );
             x += em * (run.advance + SPACE);
         }
@@ -536,12 +541,17 @@ impl Scene<'_> {
                 let reach = radius * 0.38;
                 pt += d.normalized() * reach * 0.56 * ease(1. - d.length() / reach);
             }
-            let light = target
+            let dest = target
                 .filter(|t| time > t.start)
                 .or(prior)
-                .is_some_and(|t| t.light);
-            let tint = |light| if light { prefs.colors[1] } else { accent };
-            let col = tint(source.light).lerp_to_gamma(tint(light), mix);
+                .and_then(|t| t.color)
+                .unwrap_or(accent);
+            let tint = if source.light {
+                prefs.colors[1]
+            } else {
+                accent
+            };
+            let col = tint.lerp_to_gamma(dest, mix);
             let a = lerp((strength * density)..=0.78 * density.sqrt(), mix);
             let length = delta.length() / dot_size;
             let size = dot_size * lerp((if flower { 1. } else { 0.76 })..=1.1, mix);
@@ -572,7 +582,7 @@ mod tests {
                     let line = Line::demo(0., text);
                     let letters = lettering(&p, &line, [0, 2, 2, 2], &Prefs::default(), flower);
                     assert_eq!(letters.clear.len(), 2 + usize::from(expected.is_some()));
-                    let mut marks = letters.dots.iter().filter(|t| t.light).peekable();
+                    let mut marks = letters.dots.iter().filter(|t| t.color.is_some()).peekable();
                     assert_eq!(marks.peek().is_some(), expected.is_some(), "{text}");
                     if let Some(i) = expected {
                         let window = line.word_start(i)..line.word_start(i + 1);
@@ -609,7 +619,10 @@ mod tests {
                             assert!(letters.dots.len() <= field(flower).len());
                             let last = line.word_start(last);
                             assert!(
-                                letters.dots.iter().any(|t| t.start >= last && !t.light),
+                                letters
+                                    .dots
+                                    .iter()
+                                    .any(|t| t.start >= last && t.color.is_none()),
                                 "{sample} font {font} scale {scale} rose {flower}"
                             );
                         }

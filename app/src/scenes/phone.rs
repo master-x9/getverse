@@ -965,12 +965,21 @@ impl Scene<'_> {
         let green = unpack(0x30d158);
         let progress = ((time - line.start) / (line.end - line.start).max(0.1)).clamp(0., 1.);
         let age = time - it.start;
-        let mark = line.words[it.words.clone()]
+        let mark = line.marks[it.words.clone()]
             .iter()
             .rev()
-            .map(|word| super::icon(word))
+            .copied()
             .find(|s| !s.is_empty())
-            .unwrap_or("bolt.fill");
+            .unwrap_or_else(|| {
+                let symbols = [
+                    "bolt.fill",
+                    "waveform",
+                    "music.note",
+                    "sparkles",
+                    "headphones",
+                ];
+                symbols[(it.line + it.words.start) % symbols.len()]
+            });
         if matches!(it.kind, Message | Place) && time < line.end {
             let phase = ease((time - line.word_start(it.words.end - 1)) / 0.3);
             let glow = if it.right { BLUE } else { W };
@@ -1232,14 +1241,25 @@ impl Scene<'_> {
                 );
                 let c = pos(33.165, h / 2.);
                 let app_icon = line
-                    .words
+                    .marks
                     .iter()
                     .enumerate()
                     .rev()
                     .filter(|(j, _)| line.word_start(*j) <= time)
-                    .map(|(_, word)| super::icon(word))
+                    .map(|(_, &mark)| mark)
                     .find(|s| !s.is_empty())
-                    .unwrap_or("message.fill");
+                    .unwrap_or(
+                        [
+                            "envelope.fill",
+                            "message.fill",
+                            "bell.fill",
+                            "music.note",
+                            "waveform",
+                            "paperplane.fill",
+                            "moon.stars.fill",
+                            "heart.fill",
+                        ][it.tint],
+                    );
                 let badge = Rect::from_center_size(c, Vec2::splat(38.33 * u));
                 pill(p, badge, 8.6 * u, tint.lerp_to_gamma(BG, 0.19));
                 for j in 0..12 {

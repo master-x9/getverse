@@ -33,7 +33,8 @@ unsigned char *verse_ink(const unsigned char *bytes, size_t len, size_t style, b
     @autoreleasepool {
         NSString *word = [[NSString alloc] initWithBytes:bytes length:len encoding:NSUTF8StringEncoding];
         if (!word.length) return NULL;
-        const CGFloat em = 192;
+        const BOOL emoji = style == SIZE_MAX - 1;
+        const CGFloat em = emoji ? 128 : 192;
         CTLineRef line = NULL;
         NSImage *image = nil;
         CGRect bounds;
@@ -46,8 +47,10 @@ unsigned char *verse_ink(const unsigned char *bytes, size_t len, size_t style, b
             out->advance = image.size.width / em;
             if (measure) return NULL;
         } else {
+            NSFont *font = emoji ? [NSFont fontWithName:@"AppleColorEmoji" size:em] : face(style,em);
+            if (!font) return NULL;
             NSAttributedString *text = [[NSAttributedString alloc] initWithString:word
-                             attributes:@{NSFontAttributeName:face(style,em),
+                             attributes:@{NSFontAttributeName:font,
                                           NSForegroundColorAttributeName:NSColor.whiteColor}];
             line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
             out->advance = CTLineGetTypographicBounds(line, NULL, NULL, NULL) / em;
@@ -67,7 +70,7 @@ unsigned char *verse_ink(const unsigned char *bytes, size_t len, size_t style, b
         CGFloat scale = fmin(1., fmin(1780./bounds.size.width, 480./bounds.size.height));
         const size_t w = ceil(bounds.size.width*scale) + 16;
         const size_t h = ceil(bounds.size.height*scale) + 16;
-        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGColorSpaceRef space = emoji ? CGColorSpaceCreateWithName(kCGColorSpaceSRGB) : CGColorSpaceCreateDeviceRGB();
         CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, 4*w, space,
                                                  kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
         CGColorSpaceRelease(space);
@@ -105,8 +108,12 @@ unsigned char *verse_ink(const unsigned char *bytes, size_t len, size_t style, b
             out->em = em * scale;
             out->x = ((x1+x0)*0.5-left) / out->em;
             out->y = ((y1+y0)*0.5-h+bottom) / out->em;
-            mask = malloc(out->width*out->height);
+            mask = malloc(out->width*out->height*(emoji ? 4 : 1));
             if (mask) for (size_t y = y0; y < y1; y++) {
+                if (emoji) {
+                    memcpy(mask+(y-y0)*out->width*4, rgba+(y*w+x0)*4, out->width*4);
+                    continue;
+                }
                 for (size_t x = x0; x < x1; x++)
                     mask[(y-y0)*out->width+x-x0] = rgba[(y*w+x)*4+3];
             }
